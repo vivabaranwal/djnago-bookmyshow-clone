@@ -1,0 +1,1 @@
+{% if movie.rating_count %}<i class="fas fa-star text-warning" aria-hidden="true"></i> {{ movie.average_rating|floatformat:1 }} / 5 ({{ movie.rating_count }}){% else %}<span class="text-muted">No ratings yet</span>{% endif %}

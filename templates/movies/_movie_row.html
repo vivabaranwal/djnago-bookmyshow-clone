@@ -1,0 +1,10 @@
+<section class="mt-5">
+  <h4 class="section-title">{{ title }}</h4>
+  {% if movies %}
+  <div class="movie-row">
+    {% for movie in movies %}{% include "movies/_movie_card.html" %}{% endfor %}
+  </div>
+  {% else %}
+  <p class="text-muted">{{ empty }}</p>
+  {% endif %}
+</section>

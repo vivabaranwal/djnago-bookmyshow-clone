@@ -58,11 +58,12 @@
                 <div class="col">
                   <div class="card h-100 border-0 shadow-sm">
                     <div class="card-body">
-                      <h5 class="card-title">{{ booking.movie.name }}</h5>
+                      <h5 class="card-title">{{ booking.show.movie.title }}</h5>
                       <p class="card-text">
-                        <i class="fas fa-film me-2 text-muted"> </i>  {{ booking.theater.name }}<br>
-                        <i class="fas fa-chair me-2 text-muted"> </i>  Seat: {{ booking.seat.seat_number }}<br>
-                        <i class="far fa-clock me-2 text-muted"> </i>  {{ booking.booked_at|date:"F d, Y H:i" }}
+                        <i class="fas fa-hashtag me-2 text-muted"> </i>  {{ booking.booking_ref }} ({{ booking.get_status_display }})<br>
+                        <i class="fas fa-film me-2 text-muted"> </i>  {{ booking.show.screen.theater.name }}, {{ booking.show.screen.name }}<br>
+                        <i class="fas fa-chair me-2 text-muted"> </i>  Seats: {% for sb in booking.seat_bookings.all %}{{ sb.seat.seat_number }}{% if not forloop.last %}, {% endif %}{% endfor %}<br>
+                        <i class="far fa-clock me-2 text-muted"> </i>  {{ booking.show.start_time|date:"F d, Y H:i" }}
                       </p>
                     </div>
                   </div>
@@ -127,31 +128,4 @@
     }
   }
 </style>
-<!-- <div class="container mt-4">
-    <h2>Profile</h2>
-    <form method="POST">
-      {% csrf_token %}
-      {{ u_form.as_p }}
-      <div>
-        <button class="btn btn-primary mt-2" type="submit">Update Profile</button>
-      </div>
-    </form>
-   
-    <p>Want to change your password? <a href="{% url 'password_reset' %}">Reset it here</a>.</p>
-
-    <h2>Booking</h2>
-    <ul>
-      {% for booking in bookings %}
-      <li>
-        movie:{{booking.movie.name}}<br>
-        theater:{{booking.theater.name}}<br>
-        seat:{{booking.seat.seat_number}}<br>
-        bookedat:{{booking.booked_at}}
-
-      </li>
-      {% empty %}
-      <li>no bookings yet</li>
-      {% endfor %}
-    </ul>
-  </div> -->
 {% endblock %}

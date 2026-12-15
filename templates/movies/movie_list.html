@@ -1,4 +1,6 @@
 {% extends "users/basic.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/movies.css' %}">{% endblock %}
 
 {% block content %}
 <div class="container py-5">
@@ -13,7 +15,7 @@
                         name="search"
                         placeholder="Search for Movies, Events, Plays, Sports and Activities"
                         type="text"
-                        value="{{ request.GET.search|default_if_none:'' }}"
+                        value="{{ search }}"
                         aria-label="Search for movies"
                     />
                     <div class="input-group-append">
@@ -28,26 +30,8 @@
 
     <div class="row" id="movieList">
         {% for movie in movies %}
-        <div class="col-md-4 mb-4">
-            <div class="card h-100 shadow-sm">
-                <img src="{{ movie.image.url }}" class="card-img-top" alt="{{ movie.name }}" style="height: 300px; object-fit: cover;">
-                <div class="card-body">
-                    <h5 class="card-title">{{ movie.name }}</h5>
-                    <p class="card-text">
-                        <i class="fas fa-star text-warning"></i> {{ movie.rating }}
-                    </p>
-                    <p class="card-text">
-                        <small class="text-muted">
-                            <i class="fas fa-users"></i> Cast: {{ movie.cast }}
-                        </small>
-                    </p>
-                </div>
-                <div class="card-footer bg-white border-top-0">
-                    <a href="{% url 'theater_list' movie.id %}" class="btn btn-outline-primary btn-block">
-                        View Theaters <i class="fas fa-chevron-right ml-2"></i>
-                    </a>
-                </div>
-            </div>
+        <div class="col-6 col-md-4 col-lg-3 mb-4">
+            {% include "movies/_movie_card.html" %}
         </div>
         {% empty %}
         <div class="col-12 text-center">
@@ -97,15 +81,4 @@
         });
     });
 </script>
-<!-- <h1>Movies</h1>
-<ul>
-    {% for movie in movies%}
-    <li>
-        <img src="{{movie.image.url}}" alt="image" >
-        <strong>{{movie.name}}</strong>{{movie.rating}}
-        <p>Cast:{{movie.cast}}</p>
-        <a href="{% url 'theater_list' movie.id %}">View Theaters</a>
-    </li>
-    {% endfor %}
-</ul> -->
 {% endblock %}

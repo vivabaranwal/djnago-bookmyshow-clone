@@ -1,0 +1,14 @@
+<div class="card h-100 shadow-sm movie-card">
+  <a href="{{ movie.get_absolute_url }}">
+    {% if movie.primary_poster %}
+    <img src="{{ MEDIA_URL }}{{ movie.primary_poster }}" class="card-img-top" alt="{{ movie.title }} poster" loading="lazy">
+    {% else %}
+    <div class="card-img-top poster-missing">{{ movie.title }}</div>
+    {% endif %}
+  </a>
+  <div class="card-body p-2">
+    <h6 class="card-title mb-1"><a href="{{ movie.get_absolute_url }}">{{ movie.title }}</a></h6>
+    <p class="card-text small mb-0">{% include "movies/_rating.html" %}</p>
+    <p class="card-text small text-muted mb-0">{{ movie.get_age_certification_display }} &middot; {{ movie.duration_display }}</p>
+  </div>
+</div>

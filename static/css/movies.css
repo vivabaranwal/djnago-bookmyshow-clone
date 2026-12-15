@@ -1,0 +1,92 @@
+.movie-card .card-img-top,
+.movie-card .poster-missing {
+  height: 300px;
+  object-fit: cover;
+}
+.poster-missing {
+  background: #343a40;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1rem;
+}
+.movie-card .card-title a {
+  color: inherit;
+}
+
+.movie-row {
+  display: flex;
+  overflow-x: auto;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+}
+.movie-row .movie-card {
+  flex: 0 0 180px;
+}
+.movie-row .movie-card .card-img-top,
+.movie-row .movie-card .poster-missing {
+  height: 250px;
+}
+
+.chip {
+  display: inline-block;
+  border: 1px solid #ced4da;
+  border-radius: 1rem;
+  padding: 0.15rem 0.75rem;
+  margin: 0 0.25rem 0.25rem 0;
+  font-size: 0.85rem;
+  background: #fff;
+}
+.cert-badge {
+  border: 2px solid #343a40;
+  border-radius: 4px;
+  padding: 0 0.4rem;
+  font-weight: bold;
+}
+
+.poster-gallery .carousel-item img {
+  height: 420px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.poster-thumbs img {
+  width: 56px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0.6;
+  border: 2px solid transparent;
+}
+.poster-thumbs img.active,
+.poster-thumbs img:hover {
+  opacity: 1;
+  border-color: #007bff;
+}
+
+.cast-card {
+  width: 120px;
+  text-align: center;
+}
+.cast-photo {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #dee2e6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  color: #6c757d;
+}
+
+.review .badge-verified {
+  background: #28a745;
+  color: #fff;
+}
+.review-stars {
+  color: #ffc107;
+}

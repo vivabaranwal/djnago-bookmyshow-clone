@@ -9,24 +9,14 @@
             class="d-flex justify-content-between align-items-center flex-wrap"
           >
             <div>
-              <h4 class="card-title">{{ theaters.movie.name }}</h4>
+              <h4 class="card-title">{{ show.movie.title }}</h4>
               <p class="card-text text-muted">
-                {{ theaters.name }} | {{ theaters.time }}
+                {{ show.screen.theater.name }}, {{ show.screen.name }} | {{ show.start_time|date:"D j M, g:i A" }}
               </p>
             </div>
             <div class="mt-2 mt-sm-0">
-              <button class="btn btn-outline-primary me-2 mb-2 mb-sm-0">
-                2D
-              </button>
-              <button class="btn btn-outline-primary me-2 mb-2 mb-sm-0">
-                3D
-              </button>
-              <button class="btn btn-outline-primary mb-2 mb-sm-0">
-                IMAX 3D
-              </button>
-              <button class="btn btn-outline-primary mb-2 mb-sm-0">
-                {{seats|length}} Tickets
-              </button>
+              {% if show.language %}<span class="badge badge-light border">{{ show.language.name }}</span>{% endif %}
+              <span class="badge badge-light border">Rs {{ show.base_price }}</span>
             </div>
           </div>
         </div>
@@ -37,6 +27,7 @@
         <div class="card-body">
           <h5 class="card-title text-center mb-4">Select Your Seats</h5>
           <div class="screen">All eyes this way please!</div>
+          {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
 
           <form method="POST">
             {% csrf_token %}
@@ -145,26 +136,5 @@
     margin: 0 10px;
   }
 </style>
-<!-- <h1>Seats for {{theater.name}} - {{theater.movie.name}}</h1>
-{% if error %}
-<p style="color:red;">{{error}}</p>
-{% endif %}
-<form method="POST">
-    {% csrf_token %}
-    <ul>
-        {% for seat in seats %}
-        <li>
-          Seats{{seat.seat_number}}:
-          {% if seat.is_booked %}
-          <strong>Booked seat {{seat.seat_number}}</strong>
-          {% else %}
-          <input type="checkbox" name="seats" value="{{seat.id}}">
-          <strong>Available seat {{seat.seat_number}}</strong>
-          {% endif%}
-        </li>
-        {% endfor %}
-      </ul>
-      <button type="submit">Book selected seats</button>
-</form> -->
 
 {% endblock %}
