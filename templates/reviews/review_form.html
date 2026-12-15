@@ -1,0 +1,20 @@
+{% extends "users/basic.html" %}
+{% block title %}{% if review %}Edit review{% else %}Review{% endif %} | {{ movie.title }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+  <div class="col-md-8">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h3 class="card-title">{% if review %}Edit your review{% else %}Review{% endif %}: {{ movie.title }}</h3>
+        <form method="post">
+          {% csrf_token %}
+          {% include "reviews/_review_fields.html" %}
+          <button type="submit" class="btn btn-primary">{% if review %}Save changes{% else %}Post review{% endif %}</button>
+          <a href="{{ movie.get_absolute_url }}" class="btn btn-link">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
