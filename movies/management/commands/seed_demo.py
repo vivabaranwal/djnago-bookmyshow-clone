@@ -19,7 +19,8 @@ from django.utils import timezone
 from django.utils.text import slugify
 from PIL import Image, ImageDraw, ImageFont
 
-from bookings.models import Booking
+from bookings.models import Booking, ShowSeat
+from bookings.services.layout import create_show_seats
 from movies.models import (
     CastMember,
     City,
@@ -517,6 +518,7 @@ class Command(BaseCommand):
                 playing = [m for m in self.movies if m.release_date <= day]
                 new_shows.extend(self.day_schedule(screen, screen_index, day, playing))
         Show.objects.bulk_create(new_shows, batch_size=1000)
+        create_show_seats(new_shows)
         self.stdout.write(f"Shows created: {len(new_shows)}")
 
     def day_schedule(self, screen, screen_index, day, playing):
@@ -580,12 +582,20 @@ class Command(BaseCommand):
 
         for user in [demo, *viewers]:
             for show in self.rng.sample(ended, k=min(4, len(ended))):
-                Booking.objects.create(
+                seats = list(
+                    ShowSeat.objects.filter(show=show, status=ShowSeat.Status.AVAILABLE)
+                    .select_related("seat")
+                    .order_by("seat__row_label", "seat__number")[40:42]
+                )
+                booking = Booking.objects.create(
                     user=user,
                     show=show,
                     status=Booking.Status.CONFIRMED,
-                    total_amount=show.base_price * 2,
+                    total_amount=sum(show.base_price * s.seat.price_multiplier for s in seats),
                     confirmed_at=show.start_time - timedelta(hours=self.rng.randint(2, 48)),
+                )
+                ShowSeat.objects.filter(pk__in=[s.pk for s in seats]).update(
+                    status=ShowSeat.Status.BOOKED, booking=booking
                 )
 
         # Viewers review what they watched; demo_user is left free to write the first review.
