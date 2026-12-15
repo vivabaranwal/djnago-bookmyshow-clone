@@ -1,0 +1,17 @@
+# Daily Reports
+
+## 15 Dec 2026: Phase 0, audit and environment
+
+- I audited the base BookMySeat project and documented its models, routes, booking flow and gaps in `docs/PROJECT_AUDIT.md`.
+- I found and removed a hardcoded database password and Django secret key from the settings, and stopped tracking the committed SQLite database.
+- I moved the project to Django 5.2 LTS with environment-based settings, PostgreSQL 16 and Redis 7 (via Docker), and wired up Celery.
+- I smoke-tested the existing pages and recorded three crashes (two in seat booking, one in password reset) to fix during the tasks.
+- Next: Task 1, the movie management module with trailers, reviews and ratings.
+
+## 15 Dec 2026: Task 1, movie management, trailers, reviews and ratings
+
+- I added genres, languages, cast, multiple posters, cities, theaters, screens and shows, and migrated the old showtime-as-theater data without losing rows (tested with a migration test).
+- Shows on the same screen cannot overlap; this is checked in validation and enforced by a PostgreSQL exclusion constraint.
+- Trailers accept only YouTube links; I store just the video ID and embed it through youtube-nocookie, with tests for XSS-style inputs.
+- Users can review a movie only after a confirmed booking for a show that has ended; reviews get a verified badge, can be edited and reported, and are auto-hidden after 5 open reports. The average rating is recalculated in one UPDATE on every change.
+- The movie page shows the poster gallery, trailer, cast, paginated reviews and similar, trending and recent rows, with a constant 9-10 queries. 60 tests pass.
