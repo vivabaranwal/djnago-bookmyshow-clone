@@ -1,19 +1,15 @@
 from django.conf import settings
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db import transaction
 from django.db.models import Prefetch
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
-from bookings.models import Booking
 from reviews.forms import ReportForm, ReviewForm
 from reviews.models import Review
 from reviews.services import qualifying_booking
 
 from . import services
-from .models import Movie, MovieCast, Seat, SeatBooking, Show
+from .models import Movie, MovieCast, Show
 
 REVIEW_SORTS = {
     "newest": ["-created_at", "-id"],
@@ -81,51 +77,3 @@ def theater_list(request, movie_id):
         .order_by("screen__theater__city__name", "screen__theater__name", "start_time")
     )
     return render(request, "movies/theater_list.html", {"movie": movie, "shows": shows})
-
-
-@login_required
-def book_seats(request, show_id):
-    show = get_object_or_404(
-        Show.objects.select_related("movie", "screen__theater"), id=show_id, is_active=True
-    )
-    seats = Seat.objects.filter(show=show).order_by("id")
-    context = {"show": show, "seats": seats}
-    if request.method != "POST":
-        return render(request, "movies/seat_selection.html", context)
-
-    try:
-        seat_ids = {int(value) for value in request.POST.getlist("seats")}
-    except ValueError:
-        seat_ids = set()
-    if not seat_ids:
-        context["error"] = "Please select at least one seat."
-        return render(request, "movies/seat_selection.html", context)
-
-    with transaction.atomic():
-        locked = list(
-            Seat.objects.select_for_update().filter(show=show, id__in=seat_ids).order_by("id")
-        )
-        taken = [seat.seat_number for seat in locked if seat.is_booked]
-        if len(locked) != len(seat_ids) or taken:
-            context["error"] = (
-                f"These seats are no longer available: {', '.join(taken)}"
-                if taken
-                else "Some selected seats do not belong to this show."
-            )
-            return render(request, "movies/seat_selection.html", context)
-
-        booking = Booking.objects.create(
-            user=request.user,
-            show=show,
-            status=Booking.Status.CONFIRMED,
-            confirmed_at=timezone.now(),
-        )
-        for seat in locked:
-            SeatBooking.objects.create(
-                user=request.user, seat=seat, movie=show.movie, show=show, booking=booking
-            )
-            seat.is_booked = True
-            seat.save(update_fields=["is_booked"])
-
-    messages.success(request, f"Booking {booking.booking_ref} confirmed.")
-    return redirect("profile")

@@ -62,7 +62,7 @@
                       <p class="card-text">
                         <i class="fas fa-hashtag me-2 text-muted"> </i>  {{ booking.booking_ref }} ({{ booking.get_status_display }})<br>
                         <i class="fas fa-film me-2 text-muted"> </i>  {{ booking.show.screen.theater.name }}, {{ booking.show.screen.name }}<br>
-                        <i class="fas fa-chair me-2 text-muted"> </i>  Seats: {% for sb in booking.seat_bookings.all %}{{ sb.seat.seat_number }}{% if not forloop.last %}, {% endif %}{% endfor %}<br>
+                        <i class="fas fa-chair me-2 text-muted"> </i>  Seats: {% for show_seat in booking.show_seats.all %}{{ show_seat.seat.label }}{% if not forloop.last %}, {% endif %}{% endfor %}<br>
                         <i class="far fa-clock me-2 text-muted"> </i>  {{ booking.show.start_time|date:"F d, Y H:i" }}
                       </p>
                     </div>

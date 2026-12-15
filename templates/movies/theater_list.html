@@ -151,7 +151,7 @@
           <div class="time-box">
             {{ show.start_time|date:"D j M" }}<br>{{ show.start_time|date:"g:i A" }}
             <span class="text-muted">{{ show.screen.name }}{% if show.language %} &middot; {{ show.language.name }}{% endif %} &middot; Rs {{ show.base_price }}</span>
-            <a href="{% url 'book_seats' show.id %}"><span>Book Now</span></a>
+            <a href="{% url 'seat_map' show.id %}"><span>Book Now</span></a>
           </div>
           {% endfor %}
         </div>

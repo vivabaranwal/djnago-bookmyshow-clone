@@ -46,7 +46,7 @@ def profile(request):
     bookings = (
         Booking.objects.filter(user=request.user)
         .select_related("show__movie", "show__screen__theater")
-        .prefetch_related("seat_bookings__seat")
+        .prefetch_related("show_seats__seat")
     )
     if request.method == "POST":
         u_form = UserUpdateForm(request.POST, instance=request.user)

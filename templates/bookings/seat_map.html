@@ -1,0 +1,69 @@
+{% extends "users/basic.html" %}
+{% load static %}
+{% block title %}Select seats | {{ show.movie.title }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/seat_map.css' %}">{% endblock %}
+
+{% block content %}
+<div class="py-4" id="seat-app">
+  <div class="card mb-3">
+    <div class="card-body d-flex justify-content-between flex-wrap align-items-center">
+      <div>
+        <h4 class="mb-1"><a href="{{ show.movie.get_absolute_url }}">{{ show.movie.title }}</a></h4>
+        <div class="text-muted">
+          {{ show.screen.theater.name }}, {{ show.screen.theater.city.name }} &middot; {{ show.screen.name }}
+        </div>
+        <div>{{ show.start_time|date:"l j M, g:i A" }}{% if show.language %} &middot; {{ show.language.name }}{% endif %}</div>
+      </div>
+      <a href="{% url 'theater_list' show.movie.id %}" class="btn btn-outline-secondary btn-sm mt-2 mt-sm-0">Other shows</a>
+    </div>
+  </div>
+
+  <div id="seat-message" class="alert d-none" role="alert" aria-live="polite"></div>
+
+  <section id="select-step">
+    <ul class="seat-legend list-inline text-center mb-3" aria-label="Seat legend">
+      <li class="list-inline-item"><span class="seat-swatch seat available" aria-hidden="true"></span> Available</li>
+      <li class="list-inline-item"><span class="seat-swatch seat mine" aria-hidden="true"></span> Selected by you</li>
+      <li class="list-inline-item"><span class="seat-swatch seat reserved" aria-hidden="true"></span> Reserved by someone else</li>
+      <li class="list-inline-item"><span class="seat-swatch seat booked" aria-hidden="true"></span> Booked</li>
+    </ul>
+
+    <div class="seat-screen" aria-hidden="true">Screen this way</div>
+    <div id="seat-grid" class="seat-grid" role="group" aria-label="Seat map">
+      <p class="text-center text-muted">Loading seats...</p>
+    </div>
+    <noscript><p class="text-center text-danger">Seat selection needs JavaScript.</p></noscript>
+
+    <div class="card mt-3">
+      <div class="card-body d-flex justify-content-between align-items-center flex-wrap">
+        <div id="selection-summary">No seats selected.</div>
+        <button id="proceed-btn" class="btn btn-danger" disabled>Proceed</button>
+      </div>
+    </div>
+    <p class="small text-muted mt-2">Select up to {{ max_seats }} seats. Seats are held for {{ hold_seconds }} seconds while you pay. Prices shown here are a guide; the final amount is calculated by the server.</p>
+  </section>
+
+  <section id="checkout-step" class="d-none">
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap">
+          <h5 class="card-title mb-2">Your seats are held</h5>
+          <div class="hold-timer" aria-live="polite">Time left: <strong id="countdown">2:00</strong></div>
+        </div>
+        <p class="mb-2">Seats: <strong id="held-seats"></strong></p>
+        <table class="table table-sm mb-2">
+          <thead><tr><th>Category</th><th>Seats</th><th>Price</th><th class="text-right">Subtotal</th></tr></thead>
+          <tbody id="price-rows"></tbody>
+          <tfoot><tr><th colspan="3">Total</th><th class="text-right" id="price-total"></th></tr></tfoot>
+        </table>
+        <button id="change-btn" class="btn btn-outline-primary">Change seats</button>
+        <button id="release-btn" class="btn btn-link text-danger">Release seats</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+{{ seat_config|json_script:"seat-config" }}
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/seat_map.js' %}"></script>{% endblock %}
