@@ -1,0 +1,6 @@
+-r requirements.txt
+freezegun==1.5.5
+coverage==7.18.0
+ruff==0.17.7
+django-debug-toolbar==9.0.0
+pypdf==7.4.0
