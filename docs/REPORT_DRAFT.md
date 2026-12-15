@@ -100,7 +100,69 @@ inlines, admin reported reviews list.
 
 ### Task 2: Smart Seat Reservation with Live Availability
 
-Not started.
+**What was built.** Every screen has a seat grid (`Seat`, with Silver, Gold and
+Premium rows and a price multiplier) and every show has one `ShowSeat` row per
+seat with status AVAILABLE, RESERVED or BOOKED. The rows are created by a signal
+when a show is saved, by `seed_demo`, and by `manage.py backfill_show_seats` for
+older shows. A `SeatHold` groups the seats one user picked for one show.
+
+**How reservation works.** All seat changes go through
+`bookings/services/seat_service.py`:
+
+- `hold_seats` locks the requested rows with `SELECT ... FOR UPDATE` in primary
+  key order inside `transaction.atomic()`. If any seat is booked or held by
+  someone else the whole request fails and lists those seats; nothing is
+  partly reserved. Seats are held for 120 seconds (`SEAT_HOLD_SECONDS`), at
+  most 10 per booking.
+- `modify_hold` releases seats the user no longer wants and takes the new ones
+  in one transaction with the same locking. Adding seats restarts the
+  2 minute timer, but a hold never lives longer than 5 minutes in total
+  (`SEAT_HOLD_MAX_SECONDS`), so one user cannot keep seats forever. Removing
+  seats does not change the timer.
+- `release_hold` frees the seats when the user cancels.
+- `release_expired_holds` frees every expired reservation. It runs before every
+  availability read and hold attempt, and as a Celery beat task every 30
+  seconds, so expiry still works if Celery is down.
+- `confirm_hold_as_booked` will be used by the payment step in Task 3.
+
+Lock waits are capped at 5 seconds; a timeout or deadlock becomes a "please try
+again" message instead of an error page. The database is the last safety net:
+unique `(show, seat)`, one active hold per user and show, and check constraints
+that a RESERVED seat has an owner and expiry and a BOOKED seat has a booking.
+The `reserved_by` column uses the index Django creates for every foreign key.
+
+**Live seat map.** The seat page polls `/api/shows/<id>/seats/` every 3 seconds,
+stops while the tab is hidden and backs off up to 30 seconds on errors. The
+response has an ETag, so an unchanged map costs a 304 with no body. Seats are
+shown in four states with a legend that does not rely on colour alone
+(available outline, solid blue for mine, striped for reserved, crossed out for
+booked), each seat has an aria-label, and the grid can be used with the arrow
+keys and Enter. After "Proceed" the page shows a 2:00 countdown driven by the
+server's `expires_at` (corrected for clock difference), the held seats and a
+price breakdown computed on the server. "Change seats" goes back to the map
+with the hold kept, and when the timer reaches 0:00 the page says the seats
+were released and reloads the map.
+
+**Legacy data.** The old per-show `Seat` and `SeatBooking` tables were moved
+into the new ones in a migration (booked seats keep their booking) and then
+dropped, together with the old free booking page.
+
+**Concurrency proof.** Tests run on PostgreSQL with real threads
+(`TransactionTestCase`): 20 users holding the same 3 seats at once gives exactly
+one hold; requests for A1-A3 and A3-A5 at the same time never deadlock and one
+of them gets all its seats while the other gets none. Against a running server,
+`python manage.py stress_seats --users 50 --seats 5` printed:
+
+```
+Show 38: 50 users racing for 5 seats
+Responses: {201: 1, 409: 49}
+Seats reserved: 5 by 1 hold(s)
+PASS: exactly one user got the seats
+```
+
+**Screenshots to capture.** Seat map with all four states, the checkout step
+with the countdown and price table, the "seats were released" message, and the
+stress command output.
 
 ### Task 3: Complete Payment Workflow with Booking Management
 

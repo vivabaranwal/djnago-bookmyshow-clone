@@ -15,3 +15,11 @@
 - Trailers accept only YouTube links; I store just the video ID and embed it through youtube-nocookie, with tests for XSS-style inputs.
 - Users can review a movie only after a confirmed booking for a show that has ended; reviews get a verified badge, can be edited and reported, and are auto-hidden after 5 open reports. The average rating is recalculated in one UPDATE on every change.
 - The movie page shows the poster gallery, trailer, cast, paginated reviews and similar, trending and recent rows, with a constant 9-10 queries. 60 tests pass.
+
+## 15 Dec 2026: Task 2, seat reservation with live availability
+
+- I added seat grids per screen with Silver, Gold and Premium rows, and one seat row per show, created automatically; old seat data was migrated and the old tables dropped.
+- Holding seats locks them with SELECT FOR UPDATE in a fixed order inside a transaction, all or nothing, for 2 minutes; adding seats restarts the timer up to a 5 minute cap.
+- Expired holds are released on every read and by a Celery beat task every 30 seconds.
+- The seat map polls every 3 seconds with ETags, shows available, mine, reserved and booked seats with a legend that is not colour-only, works with the keyboard and has a server-driven countdown.
+- Concurrency tests with real threads and a 50-user stress command against the running server both show exactly one user getting the seats. 85 tests pass.

@@ -16,7 +16,7 @@ Updated at the end of every task.
 | GET | `/movies/` | `movie_list` | public | base |
 | GET | `/movies/<slug>/` | `movie_detail` | public | Task 1 |
 | GET | `/movies/<movie_id>/theaters` | `theater_list` | public | base, now lists upcoming shows by theater |
-| GET, POST | `/movies/show/<show_id>/seats/book/` | `book_seats` | login | base (was `/movies/theater/<id>/...`) |
+| GET | `/movies/show/<show_id>/seats/` | `seat_map` | public (holding needs login) | Task 2, replaces the old `book_seats` page |
 | GET, POST | `/movies/<slug>/reviews/new/` | `review_create` | login | Task 1 |
 | GET, POST | `/reviews/<id>/edit/` | `review_edit` | login, author only | Task 1 |
 | POST | `/reviews/<id>/report/` | `review_report` | login | Task 1 |
@@ -32,3 +32,6 @@ The duplicate `/users/...` copies of the user routes were removed in Task 1.
 | POST | `/api/movies/<slug>/reviews/` | login | `rating`, `title`, `body`; 400 unless the user has a confirmed booking for a finished show |
 | GET, PATCH, PUT | `/api/reviews/<id>/` | login, author only | other users get 404 |
 | POST | `/api/reviews/<id>/report/` | login | `reason` (SPAM, ABUSIVE, SPOILER, OTHER), `details` |
+| GET | `/api/shows/<id>/seats/` | public | every seat with status (available, reserved, booked, selected_by_me), category, price, plus `server_time`, `my_hold`, `my_hold_expires_at`; sends an `ETag`, answers 304 when nothing changed |
+| POST | `/api/shows/<id>/hold/` | login | `{"seat_ids": [...]}`; 201 with the hold and server-side price summary, 409 with `unavailable` labels, 400 for bad input, 503 if the seats are locked too long; throttled 60/min per user |
+| GET, PUT, DELETE | `/api/holds/<uuid>/` | login, owner only | read, change seats (`seat_ids`), or release; 410 when the hold has expired |
