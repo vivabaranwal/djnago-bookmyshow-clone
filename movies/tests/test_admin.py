@@ -25,14 +25,18 @@ class AdminSmokeTests(TestCase):
         )
 
     def test_changelist_and_add_pages_load(self):
-        for model in admin.site._registry:
+        request = self.client.get("/admin/").wsgi_request
+        for model, model_admin in admin.site._registry.items():
             if model._meta.app_label not in {"movies", "bookings", "reviews"}:
                 continue
             opts = model._meta
             for view in ("changelist", "add"):
                 url = reverse(f"admin:{opts.app_label}_{opts.model_name}_{view}")
+                expected = 200
+                if view == "add" and not model_admin.has_add_permission(request):
+                    expected = 403
                 with self.subTest(url=url):
-                    self.assertEqual(self.client.get(url).status_code, 200)
+                    self.assertEqual(self.client.get(url).status_code, expected)
 
     def test_change_pages_load(self):
         for obj in [Movie.objects.first(), Review.objects.first()]:
