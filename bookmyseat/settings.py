@@ -116,6 +116,16 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 CELERY_TASK_ACKS_LATE = True
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+CELERY_BEAT_SCHEDULE = {
+    "release-expired-seat-holds": {
+        "task": "bookings.tasks.release_expired_holds_task",
+        "schedule": 30.0,
+    },
+}
+
+SEAT_HOLD_SECONDS = 120
+SEAT_HOLD_MAX_SECONDS = 300
+MAX_SEATS_PER_BOOKING = 10
 
 REVIEW_AUTO_HIDE_REPORTS = env.int("REVIEW_AUTO_HIDE_REPORTS", default=5)
 REVIEWS_PER_PAGE = 10
@@ -132,6 +142,7 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticatedOrReadOnly",
     ],
     "DEFAULT_FILTER_BACKENDS": ["django_filters.rest_framework.DjangoFilterBackend"],
+    "DEFAULT_THROTTLE_RATES": {"seat_hold": "60/min"},
 }
 
 if not DEBUG:
