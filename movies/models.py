@@ -1,6 +1,5 @@
 from datetime import timedelta
 
-from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
 from django.core.exceptions import ValidationError
@@ -272,30 +271,3 @@ class Show(models.Model):
             raise ValidationError({"end_time": "End time must be after the start time."})
         if self.screen_id and self.start_time and self.end_time:
             check_show_overlap(self)
-
-
-class Seat(models.Model):
-    """Legacy per-show seat from the base project; replaced by the screen seat map in Task 2."""
-
-    show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="seats")
-    seat_number = models.CharField(max_length=10)
-    is_booked = models.BooleanField(default=False)
-
-    def __str__(self):
-        return f"{self.seat_number} for {self.show}"
-
-
-class SeatBooking(models.Model):
-    """Legacy one-row-per-seat booking record, grouped under a bookings.Booking."""
-
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    seat = models.OneToOneField(Seat, on_delete=models.CASCADE)
-    movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
-    show = models.ForeignKey(Show, on_delete=models.CASCADE)
-    booking = models.ForeignKey(
-        "bookings.Booking", on_delete=models.CASCADE, null=True, related_name="seat_bookings"
-    )
-    booked_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.seat.seat_number} for {self.user.username}"

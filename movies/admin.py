@@ -11,8 +11,6 @@ from .models import (
     MovieCast,
     MoviePoster,
     Screen,
-    Seat,
-    SeatBooking,
     Show,
     Theater,
 )
@@ -149,15 +147,3 @@ class ShowAdmin(admin.ModelAdmin):
     autocomplete_fields = ["movie", "screen"]
     list_select_related = ["movie", "screen__theater", "language"]
     date_hierarchy = "start_time"
-
-
-@admin.register(Seat)
-class SeatAdmin(admin.ModelAdmin):
-    list_display = ["seat_number", "show", "is_booked"]
-    list_select_related = ["show__movie", "show__screen__theater"]
-
-
-@admin.register(SeatBooking)
-class SeatBookingAdmin(admin.ModelAdmin):
-    list_display = ["user", "seat", "show", "booking", "booked_at"]
-    list_select_related = ["user", "seat", "show__movie", "show__screen__theater", "booking"]

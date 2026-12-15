@@ -5,10 +5,10 @@ from django.utils import timezone
 
 
 class LegacyDataMigrationTests(TransactionTestCase):
-    """Old rows (showtime named Theater, free-text cast, one booking per seat) survive the move."""
+    """Old rows (showtime named Theater, free-text cast, per-show seats) survive the move."""
 
     start = [("movies", "0001_initial"), ("bookings", None), ("reviews", None)]
-    end = [("movies", "0005_seatbooking_booking"), ("bookings", "0001_initial")]
+    end = [("movies", "0005_seatbooking_booking"), ("bookings", "0003_build_seat_maps")]
 
     def migrate(self, targets):
         executor = MigrationExecutor(connection)
@@ -58,3 +58,12 @@ class LegacyDataMigrationTests(TransactionTestCase):
         booking = new.get_model("bookings", "Booking").objects.get()
         self.assertEqual(booking.status, "CONFIRMED")
         self.assertEqual(booking.seat_bookings.count(), 2)
+
+        ShowSeat = new.get_model("bookings", "ShowSeat")
+        booked = ShowSeat.objects.filter(status="BOOKED").select_related("seat")
+        self.assertEqual(sorted(f"{s.seat.row_label}{s.seat.number}" for s in booked), ["A1", "A2"])
+        self.assertEqual({(s.show_id, s.booking_id) for s in booked}, {(shows[0].id, booking.id)})
+        self.assertFalse(
+            ShowSeat.objects.filter(show=shows[1]).exclude(status="AVAILABLE").exists()
+        )
+        self.assertGreater(ShowSeat.objects.filter(show=shows[1]).count(), 0)
