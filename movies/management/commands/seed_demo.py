@@ -553,13 +553,16 @@ class Command(BaseCommand):
         user = User.objects.filter(username=username).first()
         if user:
             return user
+        # A password from the environment is never echoed, so it stays out of hosting logs.
+        shown = "password from environment" if password else None
         password = password or secrets.token_urlsafe(9)
         user = User(
             username=username, email=f"{username}@example.com", is_staff=staff, is_superuser=staff
         )
         user.set_password(password)
         user.save()
-        self.credentials.append(f"Created {'admin' if staff else 'user'} {username} / {password}")
+        kind = "admin" if staff else "user"
+        self.credentials.append(f"Created {kind} {username} / {shown or password}")
         return user
 
     def seed_users_and_activity(self):
