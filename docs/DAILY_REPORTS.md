@@ -23,3 +23,11 @@
 - Expired holds are released on every read and by a Celery beat task every 30 seconds.
 - The seat map polls every 3 seconds with ETags, shows available, mine, reserved and booked seats with a legend that is not colour-only, works with the keyboard and has a server-driven countdown.
 - Concurrency tests with real threads and a 50-user stress command against the running server both show exactly one user getting the seats. 85 tests pass.
+
+## 16 Dec 2026: Task 3, payments with Razorpay and booking history
+
+- I added Razorpay test mode payments: the server creates the order from the database total, checks the payment signature and then fetches the payment from Razorpay before confirming the booking.
+- Confirmation locks the booking and payment rows and is idempotent, so the browser callback, webhook and reconcile job can never create a second booking.
+- Failed and cancelled payments can be retried up to 3 times; after the last failure, a release or hold expiry the seats are freed. Payments that arrive after the seats are lost are refunded automatically.
+- The webhook verifies the HMAC on the raw body and stores each event once; a reconcile command and Celery task check unfinished payments every 5 minutes.
+- Users can see and filter their bookings and every payment attempt, and cancel a booking up to 2 hours before the show for a full refund. 136 tests pass.

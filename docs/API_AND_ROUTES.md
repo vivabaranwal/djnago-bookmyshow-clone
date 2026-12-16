@@ -17,6 +17,10 @@ Updated at the end of every task.
 | GET | `/movies/<slug>/` | `movie_detail` | public | Task 1 |
 | GET | `/movies/<movie_id>/theaters` | `theater_list` | public | base, now lists upcoming shows by theater |
 | GET | `/movies/show/<show_id>/seats/` | `seat_map` | public (holding needs login) | Task 2, replaces the old `book_seats` page |
+| GET | `/profile/history/?tab=bookings\|payments&status=&when=upcoming\|past&page=` | `history` | login | Task 3 |
+| GET | `/bookings/<booking_ref>/` | `booking_detail` | login, owner only (others get 404) | Task 3 |
+| POST | `/bookings/<booking_ref>/cancel/` | `cancel_booking` | login, owner only | Task 3 |
+| POST | `/payments/webhook/razorpay/` | `razorpay_webhook` | Razorpay HMAC signature, no CSRF | Task 3 |
 | GET, POST | `/movies/<slug>/reviews/new/` | `review_create` | login | Task 1 |
 | GET, POST | `/reviews/<id>/edit/` | `review_edit` | login, author only | Task 1 |
 | POST | `/reviews/<id>/report/` | `review_report` | login | Task 1 |
@@ -35,3 +39,14 @@ The duplicate `/users/...` copies of the user routes were removed in Task 1.
 | GET | `/api/shows/<id>/seats/` | public | every seat with status (available, reserved, booked, selected_by_me), category, price, plus `server_time`, `my_hold`, `my_hold_expires_at`; sends an `ETag`, answers 304 when nothing changed |
 | POST | `/api/shows/<id>/hold/` | login | `{"seat_ids": [...]}`; 201 with the hold and server-side price summary, 409 with `unavailable` labels, 400 for bad input, 503 if the seats are locked too long; throttled 60/min per user |
 | GET, PUT, DELETE | `/api/holds/<uuid>/` | login, owner only | read, change seats (`seat_ids`), or release; 410 when the hold has expired |
+| POST | `/api/payments/start/` | login | `hold_id`; creates or reuses the PENDING booking and a Razorpay order; returns order id, amount in paise and the public key id only |
+| POST | `/api/payments/verify/` | login | `razorpay_order_id`, `razorpay_payment_id`, `razorpay_signature`; checks the signature, fetches the payment from Razorpay, then confirms |
+| POST | `/api/payments/failed/` | login | `razorpay_order_id`, `reason`; returns `can_retry` and `attempts_left` |
+| POST | `/api/payments/cancel/` | login | `razorpay_order_id`; the user closed the payment window |
+| GET | `/api/payments/` | login | own payment attempts, `?status=`, paginated |
+| GET | `/api/bookings/` | login | own bookings, `?status=`, paginated |
+| POST | `/api/bookings/<ref>/release/` | login, owner | give up an unpaid booking and free its seats |
+| POST | `/api/bookings/<ref>/cancel/` | login, owner | cancel a confirmed booking before the cutoff and refund it |
+
+Payment endpoints are throttled to 20 requests a minute per user. Errors come back as
+`{"error": "..."}` with status 400.

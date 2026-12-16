@@ -166,7 +166,79 @@ stress command output.
 
 ### Task 3: Complete Payment Workflow with Booking Management
 
-Not started.
+**Provider.** Razorpay in test mode. The key id, key secret and webhook secret
+come from `.env`; only the key id is ever sent to the browser.
+
+**Models.** `Booking` (now linked to its seat hold and storing the seat ids
+that were priced), `Payment` (one row per attempt, with order id, Razorpay
+payment id as the transaction id, amount, status, failure reason, whether the
+signature was verified and a cleaned copy of Razorpay's response without card,
+email or phone data), `Refund` and `WebhookEvent`.
+
+**Flow.** All decisions are in `payments/services.py`.
+
+1. After holding seats the user clicks Pay. The server recalculates the total
+   from the database, creates or reuses a PENDING booking for the hold, and
+   creates a Razorpay order for that amount (in paise, receipt = booking ref).
+   The browser opens Razorpay Checkout with only the order id and key id.
+2. On success the browser posts the three Razorpay values back. The server
+   checks the HMAC signature, then fetches the payment from Razorpay itself and
+   checks the order id, amount and currency, capturing it if it is only
+   authorized. Only then is the booking confirmed.
+3. Confirmation locks the booking row, then the payment row, then the seats.
+   If the payment is already recorded as successful it returns the existing
+   booking, so the callback, the webhook and the reconcile job can all run for
+   the same payment and only one booking and one set of booked seats exist.
+4. If the payment arrives after the 2 minute hold ended, the same seats are
+   taken again if they are still free. If someone else has them, the booking is
+   marked FAILED, a full refund is started and the user is emailed.
+5. A failed payment marks the attempt FAILED with the reason. While the hold is
+   alive and attempts remain, the user can retry; each retry is a new Razorpay
+   order and a new Payment row, up to 3 per booking. When the last attempt
+   fails, or the user clicks "Release seats", or the hold expires, the seats go
+   back to AVAILABLE and the booking becomes FAILED or EXPIRED.
+6. Closing the Razorpay window marks the attempt CANCELLED and shows
+   "Retry payment" and "Release seats".
+7. The webhook (`/payments/webhook/razorpay/`) checks `X-Razorpay-Signature`
+   against the raw body, stores each event once by its event id, and handles
+   `payment.captured`, `order.paid`, `payment.failed` and `refund.processed`
+   through the same service functions. It is the only view without CSRF.
+8. `python manage.py reconcile_payments` (and a Celery beat task every 5
+   minutes) asks Razorpay about attempts older than 10 minutes that never
+   reported back, and retries refunds that failed.
+
+**Cancellation and refunds.** A confirmed booking can be cancelled from its
+page up to 2 hours before the show (`BOOKING_CANCEL_CUTOFF_HOURS`). The seats
+are freed and the full amount is refunded through Razorpay's refund API in test
+mode. The booking is CANCELLED until Razorpay reports the refund processed, then
+REFUNDED. If the refund API call fails the refund is stored as FAILED and
+retried by the reconcile job or the "Retry refunds" admin action; refunds are
+never marked processed locally.
+
+**History.** The profile links to "My bookings and payments", with a My
+Bookings tab (upcoming or past, status badges, seats, show time, total and
+booking ref) and a Payment History tab (every attempt with status, transaction
+id, amount, date, booking and failure reason), both paginated and filterable by
+status. The same data is available read-only from `/api/bookings/` and
+`/api/payments/`.
+
+**Tests.** Razorpay is mocked in every test; signatures are real HMACs. Covered:
+valid and invalid signatures for callback and webhook, amount tampering,
+success, failure, cancel, retry and the 3 attempt limit, the callback twice,
+callback plus webhook, the webhook delivered three times, ten threads
+confirming the same payment at once, payment after hold expiry (seats free and
+seats taken), cancel and refund, refund API failure and retry, reconcile, and
+that history pages only show the owner's data.
+
+**Testing payments by hand (for the evaluator).** Use Razorpay test mode. UPI
+`success@razorpay` succeeds and `failure@razorpay` fails. Test card numbers are
+listed in Razorpay's documentation under "Test Card Details"; any future expiry
+date and any CVV work in test mode.
+
+**Screenshots to capture.** Razorpay Checkout over the seat page, the confirmed
+booking page, a failed or cancelled payment with the retry buttons, the
+Payment History tab, a cancelled booking with its refund, and the Payment and
+Webhook event lists in the admin.
 
 ### Task 4: Admin Dashboard with Real-Time Business Insights
 
