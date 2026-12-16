@@ -9,6 +9,8 @@
   const selectStep = document.getElementById("select-step");
   const checkoutStep = document.getElementById("checkout-step");
   const countdown = document.getElementById("countdown");
+  const payBtn = document.getElementById("pay-btn");
+  const paymentMessage = document.getElementById("payment-message");
   const POLL_MS = 3000;
   const MAX_POLL_MS = 30000;
 
@@ -16,6 +18,8 @@
   let selected = new Set();
   let hold = null;
   let editing = false;
+  let bookingRef = null;
+  let paying = false;
   let etag = null;
   let clockOffset = 0;
   let pollTimer = null;
@@ -169,7 +173,7 @@
       hold = data.my_hold;
     } else if (data.my_hold) {
       showHold(data.my_hold);
-    } else if (hold) {
+    } else if (hold && !paying) {
       expireHold();
     }
     render();
@@ -233,12 +237,22 @@
       rows.appendChild(tr);
     });
     document.getElementById("price-total").textContent = formatPrice(data.total);
+    if (!bookingRef) payBtn.textContent = `Pay ${formatPrice(data.total)}`;
     selectStep.classList.add("d-none");
     checkoutStep.classList.remove("d-none");
     startTimer();
   }
 
+  function resetPayment() {
+    bookingRef = null;
+    paying = false;
+    payBtn.disabled = false;
+    payBtn.classList.remove("d-none");
+    paymentMessage.className = "alert d-none";
+  }
+
   function expireHold() {
+    resetPayment();
     hold = null;
     editing = false;
     proceedBtn.textContent = "Proceed";
@@ -324,7 +338,12 @@
 
   document.getElementById("release-btn").addEventListener("click", async function () {
     if (!hold) return;
-    await api(holdUrl(hold.id), "DELETE");
+    if (bookingRef) {
+      await api(config.releaseBookingUrl.replace("BOOKING_REF", bookingRef), "POST");
+    } else {
+      await api(holdUrl(hold.id), "DELETE");
+    }
+    resetPayment();
     hold = null;
     editing = false;
     selected.clear();
@@ -335,6 +354,87 @@
     showMessage("Your seats were released.", "info");
     etag = null;
     loadSeats();
+  });
+
+  function showPaymentMessage(text, kind) {
+    paymentMessage.textContent = text;
+    paymentMessage.className = "alert alert-" + kind;
+  }
+
+  function afterAttempt(result, text) {
+    const state = result.data || {};
+    if (state.can_retry) {
+      const left = state.attempts_left;
+      showPaymentMessage(`${text} You can retry (${left} attempt${left === 1 ? "" : "s"} left) or release the seats.`, "warning");
+      payBtn.textContent = "Retry payment";
+      payBtn.disabled = false;
+    } else {
+      showPaymentMessage(`${text} No more attempts are possible, so your seats were released.`, "danger");
+      payBtn.classList.add("d-none");
+      etag = null;
+      loadSeats();
+    }
+  }
+
+  function openCheckout(order) {
+    let finished = false;
+    const checkout = new window.Razorpay({
+      key: order.key_id,
+      amount: order.amount,
+      currency: order.currency,
+      name: order.name,
+      description: order.description,
+      order_id: order.order_id,
+      prefill: order.prefill,
+      handler: async function (response) {
+        finished = true;
+        paying = true;
+        showPaymentMessage("Payment received. Verifying with the server...", "info");
+        const result = await api(config.paymentVerifyUrl, "POST", response);
+        if (result.ok) {
+          window.location.href = result.data.redirect;
+        } else {
+          paying = false;
+          showPaymentMessage((result.data && result.data.error) || "Payment verification failed.", "danger");
+        }
+      },
+      modal: {
+        ondismiss: async function () {
+          if (finished) return;
+          const result = await api(config.paymentCancelUrl, "POST", { razorpay_order_id: order.order_id });
+          afterAttempt(result, "Payment cancelled.");
+        },
+      },
+    });
+    checkout.on("payment.failed", async function (response) {
+      const reason = (response.error && response.error.description) || "Payment failed";
+      const result = await api(config.paymentFailedUrl, "POST", {
+        razorpay_order_id: order.order_id,
+        reason: reason,
+      });
+      afterAttempt(result, `Payment failed: ${reason}.`);
+    });
+    checkout.open();
+  }
+
+  payBtn.addEventListener("click", async function () {
+    if (!hold) return;
+    if (typeof window.Razorpay === "undefined") {
+      showPaymentMessage("The payment window could not be loaded. Check your connection and try again.", "danger");
+      return;
+    }
+    payBtn.disabled = true;
+    const result = await api(config.paymentStartUrl, "POST", { hold_id: hold.id });
+    if (!result.ok) {
+      payBtn.disabled = false;
+      showPaymentMessage((result.data && result.data.error) || "Could not start the payment.", "danger");
+      etag = null;
+      loadSeats();
+      return;
+    }
+    bookingRef = result.data.booking_ref;
+    paymentMessage.className = "alert d-none";
+    openCheckout(result.data);
   });
 
   async function poll() {
