@@ -1,0 +1,1 @@
+<span class="badge {% if value == 'CONFIRMED' or value == 'SUCCESS' or value == 'PROCESSED' %}badge-success{% elif value == 'PENDING' or value == 'CREATED' or value == 'ATTEMPTED' %}badge-warning{% elif value == 'CANCELLED' or value == 'REFUNDED' %}badge-info{% else %}badge-secondary{% endif %}">{{ label }}</span>
