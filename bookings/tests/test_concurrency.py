@@ -17,7 +17,7 @@ class ConcurrentHoldTests(TransactionTestCase):
 
         def run(index, user, ids):
             try:
-                barrier.wait()
+                barrier.wait(timeout=30)
                 seat_service.hold_seats(user, self.show, ids)
                 results[index] = "ok"
             except seat_service.SeatError as exc:
@@ -31,7 +31,8 @@ class ConcurrentHoldTests(TransactionTestCase):
         for thread in threads:
             thread.start()
         for thread in threads:
-            thread.join()
+            thread.join(timeout=60)
+            self.assertFalse(thread.is_alive(), "a worker thread is stuck")
         close_old_connections()
         return results
 
