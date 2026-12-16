@@ -33,6 +33,7 @@ from movies.models import (
     Show,
     Theater,
 )
+from payments.models import Payment
 from reviews.models import Review
 
 User = get_user_model()
@@ -592,7 +593,17 @@ class Command(BaseCommand):
                     show=show,
                     status=Booking.Status.CONFIRMED,
                     total_amount=sum(show.base_price * s.seat.price_multiplier for s in seats),
+                    seat_ids=[s.pk for s in seats],
                     confirmed_at=show.start_time - timedelta(hours=self.rng.randint(2, 48)),
+                )
+                # Demo records only: these ids never existed at Razorpay.
+                Payment.objects.create(
+                    booking=booking,
+                    provider_order_id=f"order_demo_{booking.pk}",
+                    provider_payment_id=f"pay_demo_{booking.pk}",
+                    amount=booking.total_amount,
+                    status=Payment.Status.SUCCESS,
+                    signature_verified=True,
                 )
                 ShowSeat.objects.filter(pk__in=[s.pk for s in seats]).update(
                     status=ShowSeat.Status.BOOKED, booking=booking
