@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "movies",
     "bookings",
     "reviews",
+    "payments",
 ]
 
 MIDDLEWARE = [
@@ -121,11 +122,21 @@ CELERY_BEAT_SCHEDULE = {
         "task": "bookings.tasks.release_expired_holds_task",
         "schedule": 30.0,
     },
+    "expire-pending-bookings": {
+        "task": "payments.tasks.expire_pending_bookings_task",
+        "schedule": 60.0,
+    },
+    "reconcile-payments": {
+        "task": "payments.tasks.reconcile_payments_task",
+        "schedule": 300.0,
+    },
 }
 
 SEAT_HOLD_SECONDS = 120
 SEAT_HOLD_MAX_SECONDS = 300
 MAX_SEATS_PER_BOOKING = 10
+PAYMENT_MAX_ATTEMPTS = 3
+BOOKING_CANCEL_CUTOFF_HOURS = env.int("BOOKING_CANCEL_CUTOFF_HOURS", default=2)
 
 REVIEW_AUTO_HIDE_REPORTS = env.int("REVIEW_AUTO_HIDE_REPORTS", default=5)
 REVIEWS_PER_PAGE = 10
@@ -142,7 +153,7 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticatedOrReadOnly",
     ],
     "DEFAULT_FILTER_BACKENDS": ["django_filters.rest_framework.DjangoFilterBackend"],
-    "DEFAULT_THROTTLE_RATES": {"seat_hold": "60/min"},
+    "DEFAULT_THROTTLE_RATES": {"seat_hold": "60/min", "payments": "20/min"},
 }
 
 if not DEBUG:
