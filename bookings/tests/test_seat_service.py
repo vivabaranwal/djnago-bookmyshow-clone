@@ -157,19 +157,47 @@ class HoldTests(TestCase):
         silver = summary["categories"][0]
         self.assertEqual((silver["count"], silver["subtotal"]), (2, Decimal("400.00")))
 
+    def paid_booking(self, hold, *labels):
+        booking = make_booking(self.alice, self.show, status=Booking.Status.PENDING)
+        booking.seat_ids = seat_ids(self.show, *labels)
+        booking.hold = hold
+        booking.save()
+        return booking
+
     def test_confirm_hold_books_seats(self):
         hold = seat_service.hold_seats(self.alice, self.show, seat_ids(self.show, "A1", "A2"))
-        booking = make_booking(self.alice, self.show, status=Booking.Status.PENDING)
+        booking = self.paid_booking(hold, "A1", "A2")
         seat_service.confirm_hold_as_booked(hold, booking)
         self.assertEqual(statuses(self.show, "A1", "A2"), {"A1": "BOOKED", "A2": "BOOKED"})
         self.assertEqual(booking.show_seats.count(), 2)
         hold.refresh_from_db()
         self.assertEqual(hold.status, SeatHold.Status.CONVERTED)
 
-    def test_confirm_after_expiry_fails(self):
+    def test_confirm_books_only_paid_seats(self):
+        hold = seat_service.hold_seats(self.alice, self.show, seat_ids(self.show, "A1"))
+        booking = self.paid_booking(hold, "A1")
+        seat_service.modify_hold(self.alice, hold.pk, seat_ids(self.show, "A1", "A2"))
+        seat_service.confirm_hold_as_booked(hold, booking)
+        self.assertEqual(statuses(self.show, "A1", "A2"), {"A1": "BOOKED", "A2": "AVAILABLE"})
+
+    def test_confirm_after_expiry_retakes_free_seats(self):
         with freeze_time(timezone.now() - timedelta(minutes=3)):
             hold = seat_service.hold_seats(self.alice, self.show, seat_ids(self.show, "A1"))
-        booking = make_booking(self.alice, self.show, status=Booking.Status.PENDING)
+        seat_service.release_expired_holds()
+        seat_service.confirm_hold_as_booked(hold, self.paid_booking(hold, "A1"))
+        self.assertEqual(statuses(self.show, "A1")["A1"], "BOOKED")
+
+    def test_confirm_after_expiry_fails_when_seat_taken(self):
+        with freeze_time(timezone.now() - timedelta(minutes=3)):
+            hold = seat_service.hold_seats(self.alice, self.show, seat_ids(self.show, "A1"))
+        seat_service.hold_seats(self.bob, self.show, seat_ids(self.show, "A1"))
         with self.assertRaises(seat_service.HoldExpired):
-            seat_service.confirm_hold_as_booked(hold, booking)
+            seat_service.confirm_hold_as_booked(hold, self.paid_booking(hold, "A1"))
         self.assertEqual(statuses(self.show, "A1")["A1"], "RESERVED")
+
+    def test_release_booked_seats(self):
+        hold = seat_service.hold_seats(self.alice, self.show, seat_ids(self.show, "A1"))
+        booking = self.paid_booking(hold, "A1")
+        seat_service.confirm_hold_as_booked(hold, booking)
+        self.assertEqual(seat_service.release_booked_seats(booking), 1)
+        self.assertEqual(statuses(self.show, "A1")["A1"], "AVAILABLE")

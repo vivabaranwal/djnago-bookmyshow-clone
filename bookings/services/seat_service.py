@@ -208,22 +208,47 @@ def release_hold(user, hold_id):
 
 @_guard_locks
 def confirm_hold_as_booked(hold, booking):
-    """Turn an active hold into booked seats for `booking`. Raises HoldExpired if too late."""
+    """Book the seats that were paid for (booking.seat_ids).
+
+    Normally they are still reserved by the hold. If the hold expired while the user
+    was paying, the same seats are taken again as long as nobody else has them;
+    otherwise HoldExpired is raised and nothing changes.
+    """
     with transaction.atomic():
-        hold = _locked_hold(booking.user, hold.pk)
-        rows = list(hold.show_seats.select_for_update().order_by("pk"))
-        if not rows or any(r.status != Status.RESERVED for r in rows):
+        now = timezone.now()
+        rows = _lock_seats(booking.show_id, booking.seat_ids)
+        ours = hold.pk if hold else None
+        taken = [
+            r.seat.label
+            for r in rows
+            if not (_is_free(r, now) or (r.status == Status.RESERVED and r.hold_id == ours))
+        ]
+        if taken:
             raise HoldExpired()
         ShowSeat.objects.filter(pk__in=[r.pk for r in rows]).update(
             status=Status.BOOKED,
             booking=booking,
             reserved_by=None,
             reserved_until=None,
-            updated_at=timezone.now(),
+            hold=None,
+            updated_at=now,
         )
-        hold.status = SeatHold.Status.CONVERTED
-        hold.save(update_fields=["status"])
+        if hold:
+            # Seats added to the hold after the order was created were not paid for.
+            _release(list(hold.show_seats.select_for_update().order_by("pk")), now)
+            SeatHold.objects.filter(pk=hold.pk).update(status=SeatHold.Status.CONVERTED)
     return rows
+
+
+@_guard_locks
+def release_booked_seats(booking):
+    """Give a cancelled booking's seats back to the show."""
+    with transaction.atomic():
+        rows = list(ShowSeat.objects.select_for_update().filter(booking=booking).order_by("pk"))
+        ShowSeat.objects.filter(pk__in=[r.pk for r in rows]).update(
+            status=Status.AVAILABLE, booking=None, updated_at=timezone.now()
+        )
+    return len(rows)
 
 
 def hold_summary(hold):
