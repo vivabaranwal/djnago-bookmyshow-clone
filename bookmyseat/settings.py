@@ -105,6 +105,20 @@ AWS_ACCESS_KEY_ID = env("AWS_ACCESS_KEY_ID", default="")
 AWS_SECRET_ACCESS_KEY = env("AWS_SECRET_ACCESS_KEY", default="")
 AWS_QUERYSTRING_AUTH = False
 AWS_S3_FILE_OVERWRITE = False
+# Public file URLs. Supabase serves public objects from a different address than its
+# S3 API: <project>.supabase.co/storage/v1/object/public/<bucket>
+AWS_S3_CUSTOM_DOMAIN = env("AWS_S3_CUSTOM_DOMAIN", default=None)
+if AWS_STORAGE_BUCKET_NAME:
+    from botocore.config import Config
+
+    # Supabase's S3 API only accepts path-style requests. Checksums are sent only when
+    # S3 requires them, because S3-compatible services do not all accept the CRC
+    # checksums newer boto3 versions add by default.
+    AWS_S3_CLIENT_CONFIG = Config(
+        s3={"addressing_style": "path"},
+        request_checksum_calculation="when_required",
+        response_checksum_validation="when_required",
+    )
 STORAGES = {
     "default": {
         "BACKEND": (

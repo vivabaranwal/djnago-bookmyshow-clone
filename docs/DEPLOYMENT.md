@@ -7,7 +7,7 @@
 | Django web app, Celery worker and beat | Render web service | Free | Deploys straight from GitHub using `render.yaml`. The free plan has no background workers, so `scripts/start-web.sh` starts a small Celery worker (with beat) next to gunicorn. |
 | Redis (Celery broker) | Render Key Value | Free | Same Render account, connected automatically by `render.yaml`. |
 | PostgreSQL | Neon | Free | Render's free PostgreSQL is deleted after 30 days, which could fall before the evaluation. Neon's free plan does not expire and supports the `btree_gist` and `pg_trgm` extensions the app needs. |
-| Uploaded posters | Backblaze B2 (S3-compatible) | Free (10 GB) | Render's disk is wiped on every deploy and restart. Any S3-compatible bucket works through `django-storages`. |
+| Uploaded posters | Supabase Storage (S3-compatible API) | Free (1 GB) | Render's disk is wiped on every deploy and restart. `django-storages` talks to Supabase through its S3 API; visitors load posters from the bucket's public URL. |
 
 Limits of the free setup: the web service sleeps after about 15 minutes without
 traffic, so the first request after a pause takes up to a minute. Celery sleeps
@@ -25,20 +25,33 @@ every request.
    `postgresql://neondb_owner:...@ep-....ap-southeast-1.aws.neon.tech/neondb?sslmode=require`.
    This is `DATABASE_URL`.
 
-### 2. Media bucket (Backblaze B2)
+### 2. Media bucket (Supabase Storage)
 
-1. Sign up at https://www.backblaze.com/sign-up/cloud-storage and verify your email.
-2. **Buckets > Create a Bucket**. Name it something unique (for example `bookmyseat-media-<yourname>`),
-   **Files in Bucket: Public**. Create. Note the **Endpoint** shown on the bucket, for example
-   `s3.us-east-005.backblazeb2.com`.
-3. **Application Keys > Add a New Application Key**. Allow access to this bucket only, type
-   **Read and Write**. Copy the **keyID** and **applicationKey** (the key is shown once).
-4. Values you will paste into Render:
-   - `AWS_STORAGE_BUCKET_NAME` = the bucket name
-   - `AWS_S3_ENDPOINT_URL` = `https://` + the endpoint, e.g. `https://s3.us-east-005.backblazeb2.com`
-   - `AWS_S3_REGION_NAME` = the middle part of the endpoint, e.g. `us-east-005`
-   - `AWS_ACCESS_KEY_ID` = keyID, `AWS_SECRET_ACCESS_KEY` = applicationKey
-   - `MEDIA_URL` = endpoint URL + `/<bucket>/`, e.g. `https://s3.us-east-005.backblazeb2.com/bookmyseat-media-viva/`
+1. Sign in at https://supabase.com/dashboard (GitHub sign-in is fine).
+2. Click **New project**. Name: `bookmyseat`. Database password: click **Generate a password**
+   (the app does not use Supabase's database, but the form needs one). Region:
+   **Southeast Asia (Singapore)**. Click **Create new project** and wait until it is ready.
+3. Note the **project ref**: the part before `.supabase.co` in the Project URL shown under
+   **Project Settings > Data API** (for example `abcdefghijklmnop`).
+4. Left menu **Storage > New bucket**. Name: `media`. Turn **Public bucket** on. Leave the other
+   options as they are. Click **Create**.
+5. **Storage > Settings** (the S3 section, called **S3 Connection**). Make sure the S3 protocol
+   is enabled, then copy the **Endpoint** and **Region** shown there.
+6. In the same page, under **S3 Access Keys**, click **New access key**, give it the description
+   `render`, and create it. Copy the **Access key ID** and **Secret access key** (the secret is
+   shown only once).
+7. Values you will paste into Render (replace `<ref>` with your project ref):
+   - `AWS_STORAGE_BUCKET_NAME` = `media`
+   - `AWS_S3_ENDPOINT_URL` = the Endpoint exactly as shown, e.g. `https://<ref>.storage.supabase.co/storage/v1/s3`
+   - `AWS_S3_REGION_NAME` = the Region as shown, e.g. `ap-southeast-1`
+   - `AWS_ACCESS_KEY_ID` = Access key ID, `AWS_SECRET_ACCESS_KEY` = Secret access key
+   - `AWS_S3_CUSTOM_DOMAIN` = `<ref>.supabase.co/storage/v1/object/public/media`
+     (no `https://`, no slash at the end)
+   - `MEDIA_URL` = `https://<ref>.supabase.co/storage/v1/object/public/media/` (with the slash)
+
+Supabase pauses free projects after a week without activity. Posters being viewed counts
+as activity, but check the project is active before the evaluation and click **Restore**
+in the dashboard if it is paused.
 
 ### 3. Web app (Render)
 
@@ -47,7 +60,7 @@ every request.
 2. Click **New > Blueprint**, pick the repository, branch `main`. Render reads `render.yaml`
    and shows a web service `bookmyseat` and a Key Value instance `bookmyseat-redis`.
 3. Fill in the values it asks for:
-   - `DATABASE_URL` from step 1, the six `AWS_*`/`MEDIA_URL` values from step 2
+   - `DATABASE_URL` from step 1, the seven `AWS_*` and `MEDIA_URL` values from step 2
    - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` (test keys)
    - `RAZORPAY_WEBHOOK_SECRET`: a long random string you make up now (you will reuse it in step 4)
    - `DEMO_ADMIN_PASSWORD`, `DEMO_USER_PASSWORD`: new throwaway passwords for the demo accounts
@@ -83,7 +96,7 @@ every request.
 | `SITE_URL` | yes | full public URL, used in emails and links |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | yes | test mode |
 | `DEMO_ADMIN_PASSWORD`, `DEMO_USER_PASSWORD` | yes | throwaway demo passwords |
-| `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`, `AWS_S3_REGION_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `MEDIA_URL` | yes on Render | without a bucket, uploads only live until the next restart |
+| `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`, `AWS_S3_REGION_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_CUSTOM_DOMAIN`, `MEDIA_URL` | yes on Render | Supabase Storage; without a bucket, uploads only live until the next restart |
 | `SEED_ON_START` | no | `true` runs the idempotent `seed_demo` on every start |
 | `RUN_CELERY_IN_WEB` | no | `false` when Celery runs as its own service |
 | `BOOKING_CANCEL_CUTOFF_HOURS` | no | default 2 |
