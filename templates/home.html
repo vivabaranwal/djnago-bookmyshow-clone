@@ -1,4 +1,6 @@
-{% extends "users/basic.html" %} {% block content %}
+{% extends "users/basic.html" %}{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/movies.css' %}">{% endblock %}
+{% block content %}
 <style>
     body {
       font-family: "Arial", sans-serif;
@@ -121,26 +123,11 @@
     </div>
     {% endif %}
   
-    <div class="section-title">Recommended Movies</div>
-    <div class="row">
-        {% if movies %}
-      {% for movie in movies|slice:":4" %}
-      <div class="col-md-3 col-sm-6">
-        <a href="{{ movie.get_absolute_url }}" class="text-decoration-none">
-          <div class="card h-100">
-            {% if movie.primary_poster %}
-            <img src="{{ MEDIA_URL }}{{ movie.primary_poster }}" class="card-img-top" alt="{{ movie.title }} poster" height="300" />
-            {% endif %}
-            <div class="card-body d-flex flex-column justify-content-between">
-              <h5 class="card-title text-center">{{ movie.title }}</h5>
-              <p class="card-text text-center small">{% include "movies/_rating.html" %}</p>
-            </div>
-          </div>
-        </a>
-      </div>
-      {% endfor %}
-      {% endif %}
-    </div>
+    <div class="section-title">{% if user.is_authenticated %}Recommended for You{% else %}Popular right now{% endif %}</div>
+    {% if movies %}
+    {% include "movies/_recommendations.html" %}
+    <p class="mt-2"><a href="{% url 'movie_list' %}">Browse all movies</a></p>
+    {% endif %}
   
     <div class="section-title">The Best of Live Events</div>
     <div class="row">

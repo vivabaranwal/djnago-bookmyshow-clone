@@ -4,14 +4,13 @@ from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.shortcuts import redirect, render
 
 from bookings.models import Booking
-from movies.services import active_movies
+from movies.recommendations import recommended_for
 
 from .forms import UserRegisterForm, UserUpdateForm
 
 
 def home(request):
-    movies = active_movies()[:4]
-    return render(request, "home.html", {"movies": movies})
+    return render(request, "home.html", {"movies": recommended_for(request.user)})
 
 
 def register(request):

@@ -1,0 +1,8 @@
+<div class="movie-row" role="list">
+  {% for movie in movies %}
+  <div class="recommended" role="listitem">
+    {% include "movies/_movie_card.html" %}
+    <p class="small text-muted mt-1 mb-0 reason">{{ movie.reason }}</p>
+  </div>
+  {% endfor %}
+</div>
