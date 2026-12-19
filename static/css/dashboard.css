@@ -1,0 +1,96 @@
+.dash {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --text-secondary: #666666;
+  --grid: #e6e6e6;
+}
+
+.dash .kpi {
+  min-height: 108px;
+  padding: 14px 16px;
+}
+.dash .kpi .kpi-label {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+.dash .kpi .kpi-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dash .kpi .kpi-sub {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+.dash .delta-up { color: #1e7e34; }
+.dash .delta-down { color: #bd2130; }
+
+.dash .chart-box {
+  position: relative;
+  height: 280px;
+}
+.dash .chart-small {
+  height: 150px;
+}
+.dash .widget-body {
+  min-height: 120px;
+}
+.dash table {
+  font-variant-numeric: tabular-nums;
+}
+
+.dash .skeleton {
+  background: linear-gradient(90deg, #eeeeee 25%, #f7f7f7 50%, #eeeeee 75%);
+  background-size: 200% 100%;
+  animation: dash-shimmer 1.2s infinite linear;
+  border-radius: 4px;
+}
+.dash .skeleton canvas {
+  visibility: hidden;
+}
+@keyframes dash-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.dash .meter {
+  height: 8px;
+  background: #eeeeee;
+  border-radius: 4px;
+  min-width: 80px;
+}
+.dash .meter > span {
+  display: block;
+  height: 100%;
+  background: var(--series-1);
+  border-radius: 4px;
+}
+
+.dash .heatmap-wrap {
+  overflow-x: auto;
+  min-height: 200px;
+}
+.dash .heatmap {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 0.7rem;
+}
+.dash .heatmap td {
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+}
+.dash .heatmap th {
+  font-weight: normal;
+  color: var(--text-secondary);
+  padding: 0 4px;
+  text-align: center;
+}
+.dash .screen-row td {
+  background: #fafafa;
+  font-size: 0.9rem;
+}
+.dash .theater-toggle {
+  cursor: pointer;
+}

@@ -1,0 +1,182 @@
+{% extends "users/basic.html" %}
+{% load static %}
+{% block title %}Admin dashboard{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="dash py-4" id="dashboard"
+     data-api="{% url 'analytics:widget' 'NAME' %}"
+     data-export="{% url 'analytics:export' 'NAME' %}"
+     data-query="{{ filters.query_string|default:'' }}"
+     data-refresh="{{ refresh_seconds }}">
+  <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+    <h3 class="mb-2">Business dashboard</h3>
+    <div class="mb-2">
+      <span class="text-muted small mr-2" id="updated" aria-live="polite"></span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="refresh">
+        <i class="bi bi-arrow-clockwise"></i> Refresh
+      </button>
+      <div class="form-check form-check-inline ml-2">
+        <input type="checkbox" class="form-check-input" id="auto-refresh">
+        <label class="form-check-label small" for="auto-refresh">Auto-refresh every {{ refresh_seconds }} s</label>
+      </div>
+    </div>
+  </div>
+
+  <form method="get" class="dash-filters card card-body mb-3">
+    <div class="form-row align-items-end">
+      <div class="col-md-auto mb-2">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Quick ranges">
+          {% for value, label in presets %}
+          <button type="submit" name="preset" value="{{ value }}" class="btn btn-outline-primary">{{ label }}</button>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="col-6 col-md-auto mb-2">
+        <label class="small mb-0" for="from">From</label>
+        <input type="date" class="form-control form-control-sm" id="from" name="from" value="{{ filters.date_from|date:'Y-m-d' }}">
+      </div>
+      <div class="col-6 col-md-auto mb-2">
+        <label class="small mb-0" for="to">To</label>
+        <input type="date" class="form-control form-control-sm" id="to" name="to" value="{{ filters.date_to|date:'Y-m-d' }}">
+      </div>
+      <div class="col-6 col-md-auto mb-2">
+        <label class="small mb-0" for="granularity">Group by</label>
+        <select class="form-control form-control-sm" id="granularity" name="granularity">
+          {% for value, label in granularities %}
+          <option value="{{ value }}" {% if filters.granularity == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-auto mb-2">
+        <label class="small mb-0" for="theater">Theater</label>
+        <select class="form-control form-control-sm" id="theater" name="theater">
+          <option value="">All theaters</option>
+          {% for t in theaters %}
+          <option value="{{ t.id }}" {% if filters.theater_id == t.id %}selected{% endif %}>{{ t.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-auto mb-2">
+        <label class="small mb-0" for="movie">Movie</label>
+        <select class="form-control form-control-sm" id="movie" name="movie">
+          <option value="">All movies</option>
+          {% for m in movies %}
+          <option value="{{ m.id }}" {% if filters.movie_id == m.id %}selected{% endif %}>{{ m.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-auto mb-2">
+        <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+      </div>
+      <div class="col-auto mb-2 ml-md-auto">
+        <div class="dropdown">
+          <button class="btn btn-sm btn-outline-success dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" {% if not filters %}disabled{% endif %}>
+            <i class="bi bi-download"></i> Export CSV
+          </button>
+          <div class="dropdown-menu dropdown-menu-right" id="exports">
+            {% for name in reports %}
+            <a class="dropdown-item" data-report="{{ name }}" href="#">{{ name|capfirst }} report</a>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% if filters %}
+    <div class="small text-muted">Showing {{ filters.date_from|date:"j M Y" }} to {{ filters.date_to|date:"j M Y" }}. Revenue and bookings are counted by payment time; occupancy by show time.</div>
+    {% endif %}
+  </form>
+
+  {% for error in errors %}
+  <div class="alert alert-danger">{{ error }}</div>
+  {% endfor %}
+
+  {% if filters %}
+  <section class="mb-4" data-widget="summary">
+    <div class="row" id="period-cards">
+      <div class="col-6 col-lg-3 mb-3"><div class="card kpi skeleton"></div></div>
+      <div class="col-6 col-lg-3 mb-3"><div class="card kpi skeleton"></div></div>
+      <div class="col-6 col-lg-3 mb-3"><div class="card kpi skeleton"></div></div>
+      <div class="col-6 col-lg-3 mb-3"><div class="card kpi skeleton"></div></div>
+    </div>
+    <div class="row" id="range-cards"></div>
+  </section>
+
+  <div class="row">
+    <section class="col-lg-8 mb-4" data-widget="revenue">
+      <div class="card card-body h-100">
+        <h5>Revenue</h5>
+        <p class="small text-muted mb-2">Gross sales, refunds of cancelled bookings, and net revenue per period (₹).</p>
+        <div class="chart-box skeleton"><canvas aria-label="Revenue over time" role="img"></canvas></div>
+      </div>
+    </section>
+    <section class="col-lg-4 mb-4" data-widget="cancellations">
+      <div class="card card-body h-100">
+        <h5>Cancellations and refunds</h5>
+        <div class="widget-body skeleton"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="row">
+    <section class="col-lg-8 mb-4" data-widget="bookings">
+      <div class="card card-body h-100">
+        <h5>Booking trends</h5>
+        <p class="small text-muted mb-2" data-role="note"></p>
+        <div class="chart-box skeleton"><canvas aria-label="Bookings per period" role="img"></canvas></div>
+      </div>
+    </section>
+    <section class="col-lg-4 mb-4" data-widget="users">
+      <div class="card card-body h-100">
+        <h5>User growth</h5>
+        <div class="widget-body skeleton"></div>
+        <div class="chart-box chart-small"><canvas aria-label="New users per period" role="img"></canvas></div>
+        <div class="chart-box chart-small mt-2"><canvas aria-label="Total users" role="img"></canvas></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="mb-4" data-widget="peak">
+    <div class="card card-body">
+      <h5>Peak booking hours</h5>
+      <p class="small text-muted mb-2" data-role="note"></p>
+      <div class="row">
+        <div class="col-lg-7 mb-3"><div class="heatmap-wrap skeleton" data-role="heatmap"></div></div>
+        <div class="col-lg-5"><div class="chart-box"><canvas aria-label="Bookings by hour of day" role="img"></canvas></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mb-4" data-widget="occupancy">
+    <div class="card card-body">
+      <h5>Occupancy by theater</h5>
+      <p class="small text-muted mb-2">Booked seats out of all seats, for shows starting in the range. Select a theater to see its screens.</p>
+      <div class="widget-body skeleton"></div>
+    </div>
+  </section>
+
+  <div class="row">
+    <section class="col-lg-6 mb-4" data-widget="movies">
+      <div class="card card-body h-100">
+        <h5>Most booked movies</h5>
+        <div class="widget-body skeleton"></div>
+      </div>
+    </section>
+    <section class="col-lg-6 mb-4" data-widget="theaters">
+      <div class="card card-body h-100">
+        <h5>Top performing theaters</h5>
+        <div class="widget-body skeleton"></div>
+      </div>
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}
