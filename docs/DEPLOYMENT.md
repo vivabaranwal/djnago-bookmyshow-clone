@@ -98,6 +98,7 @@ in the dashboard if it is paused.
 | `DEMO_ADMIN_PASSWORD`, `DEMO_USER_PASSWORD` | yes | throwaway demo passwords |
 | `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`, `AWS_S3_REGION_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_CUSTOM_DOMAIN`, `MEDIA_URL` | yes on Render | Supabase Storage; without a bucket, uploads only live until the next restart |
 | `SEED_ON_START` | no | `true` runs the idempotent `seed_demo` on every start |
+| `SEED_BOOKINGS_COUNT` | no | e.g. `20000`: on the first start, generates that many past bookings in inactive "Loadtest Cinema" theaters so the admin dashboard has data; later starts skip it |
 | `RUN_CELERY_IN_WEB` | no | `false` when Celery runs as its own service |
 | `BOOKING_CANCEL_CUTOFF_HOURS` | no | default 2 |
 | `EMAIL_*`, `DEFAULT_FROM_EMAIL` | Task 6 | SMTP settings for ticket emails |

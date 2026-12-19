@@ -12,6 +12,7 @@ from decimal import Decimal
 
 import environ
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -19,6 +20,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from PIL import Image, ImageDraw, ImageFont
 
+from analytics.models import GROUP_NAME as ANALYTICS_GROUP
 from bookings.models import Booking, ShowSeat
 from bookings.services.layout import create_show_seats
 from movies.models import (
@@ -567,11 +569,12 @@ class Command(BaseCommand):
 
     def seed_users_and_activity(self):
         env = environ.Env()
-        self.demo_user(
+        admin = self.demo_user(
             env("DEMO_ADMIN_USERNAME", default="demo_admin"),
             password=env("DEMO_ADMIN_PASSWORD", default=None),
             staff=True,
         )
+        Group.objects.get(name=ANALYTICS_GROUP).user_set.add(admin)
         demo = self.demo_user("demo_user", password=env("DEMO_USER_PASSWORD", default=None))
         viewers = [self.demo_user(f"viewer{i}") for i in range(1, 7)]
 
