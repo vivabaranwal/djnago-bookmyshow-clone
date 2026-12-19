@@ -31,3 +31,10 @@
 - Failed and cancelled payments can be retried up to 3 times; after the last failure, a release or hold expiry the seats are freed. Payments that arrive after the seats are lost are refunded automatically.
 - The webhook verifies the HMAC on the raw body and stores each event once; a reconcile command and Celery task check unfinished payments every 5 minutes.
 - Users can see and filter their bookings and every payment attempt, and cancel a booking up to 2 hours before the show for a full refund. 136 tests pass.
+
+## 19 Dec 2026: Task 4, admin dashboard
+
+- I built an admin dashboard at /dashboard/ with revenue, booking trends, occupancy per theater and screen, top movies and theaters, peak hours, cancellations and refunds, and user growth.
+- Only users with the analytics.view_dashboard permission (the "Analytics Admin" group) or superusers can open it; others get 403 and anonymous users are sent to login.
+- Every widget loads separately from its own JSON endpoint, shares the same date, theater and movie filters, and can be exported as a streamed CSV.
+- I generated 100,000 bookings and measured each widget before and after: rewriting the occupancy query and adding a covering index brought the slowest widget from 931 ms to 152 ms. Everything is under 160 ms.

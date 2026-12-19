@@ -242,7 +242,82 @@ Webhook event lists in the admin.
 
 ### Task 4: Admin Dashboard with Real-Time Business Insights
 
-Not started.
+**Access.** The dashboard is at `/dashboard/`. A permission `analytics.view_dashboard`
+(on a table-less helper model) is given to a group "Analytics Admin" created by a
+migration. Every page, widget endpoint and CSV export uses `login_required` and
+`permission_required(..., raise_exception=True)`: anonymous visitors are sent to the
+login page, logged-in users without the permission get 403, and members of the group and
+superusers get in. A "Dashboard" link appears in the menu only for them.
+
+**Demo admin for evaluators.** `seed_demo` creates `demo_admin` (a superuser that is
+also in "Analytics Admin") with the password from `DEMO_ADMIN_PASSWORD`. This is a
+throwaway account used only on the demo deployment.
+Username: `demo_admin`. Password: [fill in before submission].
+
+**Metrics.** All computed in PostgreSQL with Django ORM aggregations
+(`analytics/services.py`). A booking counts as sold when payment confirmed it; revenue,
+booking counts and peak hours use that time. Cancellation always refunds in full, so
+refunds are the amounts of sold bookings that were later cancelled, and net = gross -
+refunds.
+
+1. Revenue: net, gross and refunds for today, this week, this month and this year, plus
+   the selected range against the period of the same length before it, and a gross / net
+   / refunds line chart by day, week, month or year.
+2. Booking trends: bookings and tickets per period, the growth of each period over the one
+   before, and the range against the previous period.
+3. Occupancy: booked seats out of all seats for shows starting in the range, per theater,
+   with a click-to-expand row per screen, using `Count("id", filter=Q(status="BOOKED"))`.
+4. Most booked movies: top 10 by tickets and by revenue (bookings that are still confirmed).
+5. Top theaters: top 10 by revenue and by occupancy.
+6. Peak booking hours: a weekday × hour heatmap and a bookings-by-hour bar chart (IST).
+7. Cancellations and refunds: cancellation count and rate, value of cancelled bookings,
+   average hours between booking and cancellation, and refunds by status with amounts.
+8. User growth: new users per period, the running total of users, and how many users
+   booked in the range. Registrations ignore the theater and movie filters because users
+   do not belong to a theater; the booker count respects them.
+
+**Filters.** From and to dates (validated, at most three years, default the last 30 days),
+quick ranges (Today, 7 days, 30 days, This month, This year), grouping, theater and movie.
+The filters are in the URL, so a filtered view can be bookmarked, and every widget and
+export uses the same filter object.
+
+**Real time.** Each widget has its own JSON endpoint and loads on its own with a loading
+placeholder. There is a Refresh button and an optional auto-refresh every 30 seconds.
+Results are cached for 30 seconds per filter set; the cache is only read after the
+permission check.
+
+**CSV exports.** Revenue, bookings, occupancy, movies, cancellations and user growth
+reports. They are streamed with `StreamingHttpResponse`, and row-level reports read the
+database in chunks of 2,000 rows (`values_list(...).iterator(chunk_size=2000)`). Each file
+has a UTF-8 BOM for Excel, a header row, the date range in its name, and text cells that
+start with `=`, `+`, `-` or `@` are prefixed with `'` so a spreadsheet cannot run them as
+formulas.
+
+**Performance.** `python manage.py seed_bookings --count 100000` builds 15 months of
+history (100,000 bookings, 736,440 show seats, payments, refunds, 5,000 users) in separate
+inactive "Loadtest Cinema" theaters; `--reset` removes it. `benchmark_dashboard` times every
+widget and saves `EXPLAIN (ANALYZE, BUFFERS)`. Two changes mattered:
+
+- the occupancy query was rewritten so PostgreSQL no longer sorts about 570,000 seat rows
+  by text columns: 680 ms to 103 ms for a year, and top theaters 931 ms to 152 ms;
+- a partial covering index on `Booking.confirmed_at` lets the 30-day widgets read only the
+  index (18 times fewer pages for the revenue series).
+
+Indexes were also added on `Booking.created_at` and `auth_user.date_joined`. Every widget
+now answers in under 160 ms on 100,000 bookings for both a 30-day range and a full year,
+and an 87,000-row CSV streams in 3.6 s with 2.7 MB of memory. Full numbers, plans and
+explanations are in `docs/PERFORMANCE.md`.
+
+**Tests.** Access for anonymous users, users without the permission, the group and
+superusers on every page, widget and export; every metric checked against a small booking
+history worked out by hand (including the theater and movie filters); date validation;
+fixed query counts per widget and a query budget per endpoint; caching; CSV headers, BOM,
+file name, filters and formula protection; and a smoke test that seeds load data, loads
+every widget and resets it.
+
+**Screenshots to capture.** The dashboard with KPI cards and the revenue chart, the
+heatmap, the occupancy table with a theater expanded, a filtered view, an exported CSV
+opened in a spreadsheet, and the 403 page for a normal user.
 
 ### Task 5: Movie Discovery with Search, Filters and Recommendations
 
