@@ -24,6 +24,8 @@ Updated at the end of every task.
 | GET, POST | `/movies/<slug>/reviews/new/` | `review_create` | login | Task 1 |
 | GET, POST | `/reviews/<id>/edit/` | `review_edit` | login, author only | Task 1 |
 | POST | `/reviews/<id>/report/` | `review_report` | login | Task 1 |
+| GET | `/dashboard/?preset=&from=&to=&granularity=&theater=&movie=` | `analytics:dashboard` | permission `analytics.view_dashboard` (anonymous: login redirect, others: 403) | Task 4 |
+| GET | `/dashboard/export/<report>.csv` with the same filters; `report` is `revenue`, `bookings`, `occupancy`, `movies`, `cancellations` or `users` | `analytics:export` | same as the dashboard | Task 4 |
 | — | `/admin/` | — | staff | base |
 
 The duplicate `/users/...` copies of the user routes were removed in Task 1.
@@ -47,6 +49,18 @@ The duplicate `/users/...` copies of the user routes were removed in Task 1.
 | GET | `/api/bookings/` | login | own bookings, `?status=`, paginated |
 | POST | `/api/bookings/<ref>/release/` | login, owner | give up an unpaid booking and free its seats |
 | POST | `/api/bookings/<ref>/cancel/` | login, owner | cancel a confirmed booking before the cutoff and refund it |
+
+### Dashboard widgets (plain Django JSON views, Task 4)
+
+`GET /dashboard/api/<widget>/` takes the dashboard filters and returns one widget's data.
+`widget` is `summary`, `revenue`, `bookings`, `occupancy`, `movies`, `theaters`, `peak`,
+`cancellations` or `users`. Permission `analytics.view_dashboard` is required; bad filters
+get 400 with `{"errors": [...]}`. Results are cached for 30 seconds per filter set.
+
+Filters: `preset` (`today`, `7d`, `30d`, `month`, `year`; wins over dates), `from` and `to`
+(YYYY-MM-DD, at most three years apart, default the last 30 days), `granularity` (`day`,
+`week`, `month`, `year`; picked from the range length when left out), `theater` and `movie`
+(ids).
 
 Payment endpoints are throttled to 20 requests a minute per user. Errors come back as
 `{"error": "..."}` with status 400.
