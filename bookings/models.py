@@ -46,6 +46,15 @@ class Booking(models.Model):
         indexes = [
             models.Index(fields=["user", "status"], name="booking_user_status_idx"),
             models.Index(fields=["status", "confirmed_at"], name="booking_status_confirmed_idx"),
+            # Dashboard: sold bookings by payment time. The included columns are everything
+            # the widgets read, so most of them never touch the table itself.
+            models.Index(
+                fields=["confirmed_at"],
+                include=["status", "total_amount", "show", "user", "seat_ids", "cancelled_at"],
+                condition=models.Q(confirmed_at__isnull=False),
+                name="booking_sold_covering_idx",
+            ),
+            models.Index(fields=["created_at"], name="booking_created_idx"),
         ]
 
     def __str__(self):
