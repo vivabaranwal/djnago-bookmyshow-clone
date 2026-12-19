@@ -1,84 +1,149 @@
 {% extends "users/basic.html" %}
 {% load static %}
+{% block title %}Movies{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/movies.css' %}">{% endblock %}
 
 {% block content %}
-<div class="container py-5">
-    <h1 class="text-center mb-5">Movies</h1>
+<div class="py-4 discovery">
+  {% if recommended %}
+  <section class="mb-4" aria-labelledby="for-you">
+    <h4 id="for-you">Recommended for You</h4>
+    {% include "movies/_recommendations.html" with movies=recommended %}
+  </section>
+  {% endif %}
 
-    <div class="row justify-content-center mb-5">
-        <div class="col-md-8">
-            <form method="GET" action="{% url 'movie_list' %}" class="search-bar">
-                <div class="input-group">
-                    <input
-                        class="form-control form-control-lg"
-                        name="search"
-                        placeholder="Search for Movies, Events, Plays, Sports and Activities"
-                        type="text"
-                        value="{{ search }}"
-                        aria-label="Search for movies"
-                    />
-                    <div class="input-group-append">
-                        <button class="btn btn-primary" type="submit">
-                            <i class="fas fa-search"></i> Search
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </div>
+  <form method="get" action="{% url 'movie_list' %}" id="discovery-form">
+    <div class="form-row align-items-end mb-3">
+      <div class="col-md-6 mb-2">
+        <label for="q" class="sr-only">Search movies</label>
+        <input type="search" class="form-control" id="q" name="q" value="{{ data.q|default:'' }}"
+               placeholder="Search movies by title, e.g. Inception" autocomplete="off">
+      </div>
+      <div class="col-6 col-md-3 mb-2">
+        <label for="sort" class="small mb-0">Sort by</label>
+        <select class="form-control" id="sort" name="sort">
+          <option value="">Default (best match when searching, else popularity)</option>
+          {% for value, label in sorts.items %}
+          {% if value != "relevance" %}
+          <option value="{{ value }}" {% if value == data.sort %}selected{% endif %}>{{ label }}</option>
+          {% endif %}
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3 mb-2">
+        <label for="page_size" class="small mb-0">Per page</label>
+        <select class="form-control" id="page_size" name="page_size">
+          {% for size in page_sizes %}
+          <option value="{{ size }}" {% if size == page_size %}selected{% endif %}>{{ size }}</option>
+          {% endfor %}
+        </select>
+      </div>
     </div>
 
-    <div class="row" id="movieList">
-        {% for movie in movies %}
-        <div class="col-6 col-md-4 col-lg-3 mb-4">
-            {% include "movies/_movie_card.html" %}
+    {% for error in errors %}<div class="alert alert-warning py-2">{{ error }}</div>{% endfor %}
+
+    <div class="row">
+      <aside class="col-lg-3 mb-4">
+        <div class="filters card card-body">
+          <fieldset class="mb-3">
+            <legend class="h6">Genre</legend>
+            {% for g in facets.genres %}
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="genre" value="{{ g.slug }}" id="genre-{{ g.slug }}"
+                     {% if g.slug in data.genre %}checked{% endif %}>
+              <label class="form-check-label" for="genre-{{ g.slug }}">{{ g.name }}
+                <span class="text-muted small" data-facet="genre" data-value="{{ g.slug }}">({{ g.n }})</span></label>
+            </div>
+            {% endfor %}
+          </fieldset>
+
+          <fieldset class="mb-3">
+            <legend class="h6">Language</legend>
+            {% for lang in facets.languages %}
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="language" value="{{ lang.code }}" id="language-{{ lang.code }}"
+                     {% if lang.code in data.language %}checked{% endif %}>
+              <label class="form-check-label" for="language-{{ lang.code }}">{{ lang.name }}
+                <span class="text-muted small" data-facet="language" data-value="{{ lang.code }}">({{ lang.n }})</span></label>
+            </div>
+            {% endfor %}
+          </fieldset>
+
+          <div class="form-group">
+            <label for="city" class="h6">City</label>
+            <select class="form-control form-control-sm" id="city" name="city">
+              <option value="">Any city</option>
+              {% for c in cities %}
+              <option value="{{ c.slug }}" {% if c.slug == data.city %}selected{% endif %}>{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="theater" class="h6">Theater</label>
+            <select class="form-control form-control-sm" id="theater" name="theater">
+              <option value="">Any theater</option>
+              {% for t in theaters %}
+              <option value="{{ t.pk }}" {% if t == data.theater %}selected{% endif %}>{{ t.name }}, {{ t.city.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <fieldset class="form-group">
+            <legend class="h6">Show timings</legend>
+            <label for="show_date" class="small mb-0">Date</label>
+            <input type="date" class="form-control form-control-sm mb-2" id="show_date" name="show_date"
+                   value="{{ data.show_date|date:'Y-m-d' }}">
+            {% for value, slot in time_slots.items %}
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="time_slot" value="{{ value }}" id="slot-{{ value }}"
+                     {% if value in data.time_slot %}checked{% endif %}>
+              <label class="form-check-label" for="slot-{{ value }}">{{ slot.0 }}</label>
+            </div>
+            {% endfor %}
+            <div class="form-row mt-2">
+              <div class="col">
+                <label for="time_from" class="small mb-0">Starts after</label>
+                <input type="time" class="form-control form-control-sm" id="time_from" name="time_from" value="{{ data.time_from|time:'H:i' }}">
+              </div>
+              <div class="col">
+                <label for="time_to" class="small mb-0">Starts before</label>
+                <input type="time" class="form-control form-control-sm" id="time_to" name="time_to" value="{{ data.time_to|time:'H:i' }}">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-group">
+            <legend class="h6">Release date</legend>
+            <label for="release_from" class="small mb-0">From</label>
+            <input type="date" class="form-control form-control-sm mb-1" id="release_from" name="release_from" value="{{ data.release_from|date:'Y-m-d' }}">
+            <label for="release_to" class="small mb-0">To</label>
+            <input type="date" class="form-control form-control-sm" id="release_to" name="release_to" value="{{ data.release_to|date:'Y-m-d' }}">
+          </fieldset>
+
+          <div class="form-group">
+            <label for="min_rating" class="h6">Rating</label>
+            <select class="form-control form-control-sm" id="min_rating" name="min_rating">
+              <option value="">Any rating</option>
+              {% for r in "4321" %}
+              <option value="{{ r }}" {% if data.min_rating|stringformat:"g" == r %}selected{% endif %}>{{ r }} stars and up</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="apply-filters">Apply filters</button>
+          <a href="{% url 'movie_list' %}" class="btn btn-link btn-block">Clear all</a>
         </div>
-        {% empty %}
-        <div class="col-12 text-center">
-            <p class="lead">No movies found. Try a different search term.</p>
-        </div>
-        {% endfor %}
+      </aside>
+
+      <div class="col-lg-9" id="discovery-results" aria-live="polite">
+        {% include "movies/_results.html" %}
+      </div>
     </div>
+  </form>
 </div>
+{% endblock %}
 
-<!-- Bootstrap JS and dependencies -->
-<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.3/dist/umd/popper.min.js"></script>
-<script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
-
-<!-- Font Awesome -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
-
-<style>
-    .card {
-        transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
-    }
-    .card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 4px 15px rgba(0,0,0,0.1) !important;
-    }
-</style>
-
-<script>
-    $(document).ready(function() {
-        // Add animation to cards on hover
-        $('.card').hover(
-            function() { $(this).addClass('shadow'); },
-            function() { $(this).removeClass('shadow'); }
-        );
-
-        // Implement client-side filtering
-        $('input[name="search"]').on('input', function() {
-            var searchTerm = $(this).val().toLowerCase();
-            $('#movieList .col-md-4').each(function() {
-                var movieTitle = $(this).find('.card-title').text().toLowerCase();
-                if (movieTitle.includes(searchTerm)) {
-                    $(this).show();
-                } else {
-                    $(this).hide();
-                }
-            });
-        });
-    });
-</script>
+{% block extra_js %}
+<script src="{% static 'js/discovery.js' %}"></script>
 {% endblock %}

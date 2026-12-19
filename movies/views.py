@@ -1,15 +1,17 @@
 from django.conf import settings
 from django.core.paginator import Paginator
 from django.db.models import Prefetch
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.template.loader import render_to_string
 from django.utils import timezone
 
 from reviews.forms import ReportForm, ReviewForm
 from reviews.models import Review
 from reviews.services import qualifying_booking
 
-from . import services
-from .models import Movie, MovieCast, Show
+from . import discovery, recommendations, services
+from .models import City, Movie, MovieCast, Show, Theater
 
 REVIEW_SORTS = {
     "newest": ["-created_at", "-id"],
@@ -19,11 +21,43 @@ REVIEW_SORTS = {
 
 
 def movie_list(request):
-    query = request.GET.get("search", "").strip()
-    movies = services.active_movies()
-    if query:
-        movies = movies.filter(title__icontains=query)
-    return render(request, "movies/movie_list.html", {"movies": movies, "search": query})
+    """Search, filter, sort and paginate movies. With ?partial=1 it returns only the
+    results block and counts as JSON, which the page uses to update without reloading."""
+    filterset = discovery.MovieFilter(request.GET, queryset=Movie.objects.all())
+    valid = filterset.is_valid()
+    data = filterset.form.cleaned_data  # invalid fields are left out and reported
+    movies = discovery.apply(Movie.objects.all(), data)
+    page_size = discovery.page_size(request.GET.get("page_size"))
+    page = Paginator(movies, page_size).get_page(request.GET.get("page"))
+    facets = discovery.facet_counts(data)
+    context = {
+        "errors": [] if valid else [e for errors in filterset.errors.values() for e in errors],
+        "page": page,
+        "data": data,
+        "facets": facets,
+        "chips": discovery.active_chips(request.GET, data, facets),
+        "sorts": discovery.SORTS,
+        "page_sizes": discovery.PAGE_SIZES,
+        "page_size": page_size,
+        "time_slots": discovery.TIME_SLOTS,
+        "cities": City.objects.order_by("name"),
+        "theaters": Theater.objects.filter(is_active=True).select_related("city"),
+        "query_string": discovery.without(request.GET, "page", "partial"),
+    }
+    if request.GET.get("partial") == "1":
+        return JsonResponse(
+            {
+                "count": page.paginator.count,
+                "html": render_to_string("movies/_results.html", context, request),
+                "facets": {
+                    "genre": {g["slug"]: g["n"] for g in facets["genres"]},
+                    "language": {lang["code"]: lang["n"] for lang in facets["languages"]},
+                },
+            }
+        )
+    if request.user.is_authenticated:
+        context["recommended"] = recommendations.recommended_for(request.user)
+    return render(request, "movies/movie_list.html", context)
 
 
 def movie_detail(request, slug):
@@ -36,6 +70,7 @@ def movie_detail(request, slug):
         ),
         slug=slug,
     )
+    recommendations.record_view(request, movie)
     sort = request.GET.get("sort", "newest")
     if sort not in REVIEW_SORTS:
         sort = "newest"

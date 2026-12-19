@@ -10,5 +10,6 @@
     <h6 class="card-title mb-1"><a href="{{ movie.get_absolute_url }}">{{ movie.title }}</a></h6>
     <p class="card-text small mb-0">{% include "movies/_rating.html" %}</p>
     <p class="card-text small text-muted mb-0">{{ movie.get_age_certification_display }} &middot; {{ movie.duration_display }}</p>
+    {% if movie.min_price %}<p class="card-text small mb-0">Tickets from &#8377;{{ movie.min_price|floatformat:0 }}</p>{% endif %}
   </div>
 </div>

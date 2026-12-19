@@ -90,3 +90,26 @@
 .review-stars {
   color: #ffc107;
 }
+
+.movie-row .recommended {
+  flex: 0 0 180px;
+}
+.movie-row .recommended .card-img-top,
+.movie-row .recommended .poster-missing {
+  height: 250px;
+}
+.discovery .filters legend,
+.discovery .filters label.h6 {
+  font-size: 1rem;
+}
+.discovery .chip-remove {
+  text-decoration: none;
+  color: #212529;
+}
+.discovery .chip-remove:hover,
+.discovery .chip-remove:focus {
+  border-color: #007bff;
+}
+.discovery.loading #discovery-results {
+  opacity: 0.5;
+}
