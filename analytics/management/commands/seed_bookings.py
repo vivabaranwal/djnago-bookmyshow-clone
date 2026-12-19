@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from bookings.models import Booking, SeatHold, ShowSeat
 from bookings.services.layout import create_show_seats, ensure_screen_seats
-from movies.models import City, Movie, Screen, Show, Theater
+from movies.models import City, Genre, Language, Movie, Screen, Show, Theater
 from payments.models import Payment, Refund
 
 THEATER_PREFIX = "Loadtest Cinema"
@@ -35,6 +35,33 @@ DAYS_BEFORE_WEIGHTS = [30, 20, 15, 12, 10, 8, 5]
 HOUR_WEIGHTS = [1, 0.5, 0.3, 0.2, 0.2, 0.3, 0.8, 1.5, 2.5, 3.5, 4.5, 5,
                 5.5, 5, 4.5, 4.5, 5, 6, 7.5, 8.5, 8, 6, 4, 2]  # fmt: skip
 TARGET_OCCUPANCY = 0.5
+FILM_SLUG = "loadtest-film-"
+TITLE_WORDS = [
+    "Silent",
+    "River",
+    "Last",
+    "Kingdom",
+    "Shadow",
+    "Monsoon",
+    "Station",
+    "Echo",
+    "Iron",
+    "Garden",
+    "Midnight",
+    "Empire",
+    "Frontier",
+    "Little",
+    "Storm",
+    "Signal",
+    "Desert",
+    "Mirror",
+    "Paper",
+    "Tiger",
+    "Lantern",
+    "Harbour",
+    "Crimson",
+    "Orbit",
+]
 
 
 @contextmanager
@@ -58,22 +85,34 @@ class Command(BaseCommand):
         parser.add_argument("--months", type=int, default=15)
         parser.add_argument("--seed", type=int, default=42)
         parser.add_argument("--reset", action="store_true", help="Delete earlier load data first")
+        parser.add_argument(
+            "--movies",
+            type=int,
+            default=0,
+            help="Also add generated movies",
+        )
 
     def handle(self, *args, **options):
         if options["reset"]:
             self.reset()
+        self.rng = random.Random(options["seed"])
+        if options["movies"]:
+            self.create_films(options["movies"])
         if Theater.objects.filter(name__startswith=THEATER_PREFIX).exists():
             self.stdout.write("Load test data already exists; use --reset to rebuild it.")
             return
         if options["count"] < 1:
             return
-        self.rng = random.Random(options["seed"])
         self.count = options["count"]
         today = timezone.localdate()
         self.first_day = today - timedelta(days=round(options["months"] * 30.4))
         self.last_day = today - timedelta(days=1)
 
-        movies = list(Movie.objects.filter(duration_minutes__lte=MAX_MINUTES))
+        movies = list(
+            Movie.objects.filter(duration_minutes__lte=MAX_MINUTES).exclude(
+                slug__startswith=FILM_SLUG
+            )
+        )
         cities = list(City.objects.all())
         if not movies or not cities:
             raise CommandError(
@@ -106,7 +145,46 @@ class Command(BaseCommand):
         shows.delete()
         theaters.delete()
         get_user_model().objects.filter(username__startswith=USER_PREFIX).delete()
+        Movie.objects.filter(slug__startswith=FILM_SLUG).delete()
         self.stdout.write(f"Removed earlier load test data ({deleted} rows with bookings).")
+
+    def create_films(self, count):
+        """Generated catalogue entries with genres, languages, ratings and release dates."""
+        if Movie.objects.filter(slug__startswith=FILM_SLUG).exists():
+            self.stdout.write("Generated movies already exist.")
+            return
+        rng, today = self.rng, timezone.localdate()
+        genres = list(Genre.objects.values_list("pk", flat=True))
+        languages = list(Language.objects.values_list("pk", flat=True))
+        if not genres or not languages:
+            raise CommandError("Run `python manage.py seed_demo` first to create genres.")
+        films = []
+        for i in range(count):
+            words = " ".join(rng.sample(TITLE_WORDS, rng.randint(2, 3)))
+            films.append(
+                Movie(
+                    title=f"{words} {i:05d}",
+                    slug=f"{FILM_SLUG}{i:05d}",
+                    description=f"A generated film about the {words.lower()}.",
+                    duration_minutes=rng.randint(90, 180),
+                    age_certification=rng.choice(Movie.Certification.values),
+                    release_date=today - timedelta(days=rng.randint(-60, 1100)),
+                    average_rating=Decimal(rng.randint(0, 500)) / 100,
+                    rating_count=rng.randint(0, 400),
+                )
+            )
+        Movie.objects.bulk_create(films, batch_size=BATCH)
+        Movie.genres.through.objects.bulk_create(
+            [Movie.genres.through(movie_id=f.pk, genre_id=g) for f in films
+             for g in rng.sample(genres, rng.randint(1, 3))],
+            batch_size=BATCH,
+        )  # fmt: skip
+        Movie.languages.through.objects.bulk_create(
+            [Movie.languages.through(movie_id=f.pk, language_id=lang) for f in films
+             for lang in rng.sample(languages, rng.randint(1, 2))],
+            batch_size=BATCH,
+        )  # fmt: skip
+        self.stdout.write(f"Movies: {count}")
 
     def create_theaters(self, cities):
         screens = []
