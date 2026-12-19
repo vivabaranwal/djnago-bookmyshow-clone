@@ -38,3 +38,12 @@
 - Only users with the analytics.view_dashboard permission (the "Analytics Admin" group) or superusers can open it; others get 403 and anonymous users are sent to login.
 - Every widget loads separately from its own JSON endpoint, shares the same date, theater and movie filters, and can be exported as a streamed CSV.
 - I generated 100,000 bookings and measured each widget before and after: rewriting the occupancy query and adding a covering index brought the slowest widget from 931 ms to 152 ms. Everything is under 160 ms.
+
+## 19 Dec 2026: Task 5, movie discovery and recommendations
+
+- I rebuilt the movie list with one search box that uses PostgreSQL full-text search and trigram matching, so typos like "Inseption" still find the movie.
+- I added filters for genre, language, city, theater, show date and time, release date and rating, with counts, removable chips, six sort orders and pages of 12, 24 or 48. Results update without a reload and the page still works without JavaScript.
+- The same filters power a new /api/movies/ endpoint.
+- I added "Recommended for You", based on the user's bookings and recently viewed movies, with a reason for each pick and popular movies for new or anonymous users.
+- I generated 5,000 movies and measured before and after: turning off JIT, adding GIN search indexes and an index for popularity brought the slowest request from 380 ms to under 70 ms. 234 tests pass.
+

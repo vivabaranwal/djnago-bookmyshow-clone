@@ -321,7 +321,57 @@ opened in a spreadsheet, and the 403 page for a normal user.
 
 ### Task 5: Movie Discovery with Search, Filters and Recommendations
 
-Not started.
+**Search.** One search box on `/movies/` looks at titles and descriptions with PostgreSQL
+full-text search (`SearchVector`, `websearch` queries, ranked with `SearchRank`), also
+matches part of a title, and uses `pg_trgm` trigram word similarity on the title so small
+typos still work: "Inseption" finds Inception and "avngers" finds Avengers: Endgame.
+Results are sorted by best match while searching.
+
+**Filters.** Genre and language (several at once, with counts next to each option), city,
+theater, show date, time slots (morning, afternoon, evening, night) or an exact time range,
+release date range and minimum rating. The city, theater and timing filters must all match
+the same upcoming show in an open theater. Everything is one django-filter `MovieFilter`
+whose `filter_queryset` calls a single `apply()` function, so the page, the live updates
+and the `/api/movies/` endpoint always give the same results. Filters are applied with
+`EXISTS` subqueries, so a movie with many matching shows is listed once.
+
+**Sorting and pages.** Best match, popularity (confirmed bookings in the last 30 days),
+newest, rating, and price low to high or high to low (the cheapest matching show; movies
+without shows go last). Every sort ends with the id, so ties keep a fixed order and pages
+never repeat a movie. 12, 24 or 48 per page with page links that keep every filter.
+
+**Interface.** A filter sidebar, a count of results, chips for each active filter with a
+remove link, Clear all, an empty state that suggests which filters to remove, and the
+cheapest ticket price on each card. With JavaScript the results update without reloading
+(300 ms debounce on typing, the URL updates and Back works); without it the form submits
+normally. The old client-side jQuery filter was removed.
+
+**Recommended for You.** The home page and the movie list show 10 picks with a reason
+such as "Because you booked Joker". Each movie the user booked weighs 3 and each of the
+last 30 movies they viewed weighs 1; genres, languages and cast members from those movies
+get the sum of the weights. Showing or upcoming movies the user has not booked are scored
+in the database by those weights plus up to 1 point for rating and up to 1 for trending,
+and the top 10 are shown. Users with no history, and empty slots, get trending then
+top-rated movies, which is also what anonymous visitors see as "Popular right now".
+Views before login are kept in the session and moved to the account at login. Results are
+cached for 5 minutes per user and cleared when the user confirms a booking.
+
+**Performance.** With 5,018 movies and 100,000 bookings, the slowest requests went from
+380 ms to under 70 ms (`benchmark_discovery`): JIT compilation was turned off for web
+queries (it cost about 230 ms per query), search now uses GIN indexes on the search
+document and on trigrams of `UPPER(title)`, and a partial index plus an extra bound lets
+the popularity count skip old shows. Details and plans are in `docs/PERFORMANCE.md`.
+
+**Tests.** Each filter alone and combined, validation errors, typo search, every sort
+including ties, facet counts against real results, page boundaries, no repeated movies
+across pages, chip links, the JSON update response, inactive movies never shown, the API
+with its page size cap and errors, a fixed number of queries whatever the page size,
+recommendation scores and reasons worked out by hand, cold start, caching and its reset,
+view tracking with the 30-movie limit, and moving anonymous views to the account on login.
+
+**Screenshots to capture.** Search with a typo, the sidebar with several filters and the
+chips, an empty result with suggestions, sorting by price, page 2 of a filtered list, the
+home page logged in with reasons, and `/api/movies/?genre=action` in the browser.
 
 ### Task 6: Automated Ticket Generation and Email Confirmation
 
