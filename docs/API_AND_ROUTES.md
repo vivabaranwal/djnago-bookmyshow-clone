@@ -13,8 +13,8 @@ Updated at the end of every task.
 | GET, POST | `/profile/` | `profile` | login | base |
 | GET, POST | `/reset-password/` | `reset-password` | login | base |
 | GET, POST | `/password-reset/` and follow-up pages | `password_reset*` | public | base |
-| GET | `/movies/` | `movie_list` | public | base |
-| GET | `/movies/<slug>/` | `movie_detail` | public | Task 1 |
+| GET | `/movies/` with the discovery parameters below; `partial=1` returns JSON (`count`, `html`, `facets`) for live updates | `movie_list` | public | base, rewritten in Task 5 |
+| GET | `/movies/<slug>/` | `movie_detail` | public; records the view for recommendations (session when anonymous) | Task 1 |
 | GET | `/movies/<movie_id>/theaters` | `theater_list` | public | base, now lists upcoming shows by theater |
 | GET | `/movies/show/<show_id>/seats/` | `seat_map` | public (holding needs login) | Task 2, replaces the old `book_seats` page |
 | GET | `/profile/history/?tab=bookings\|payments&status=&when=upcoming\|past&page=` | `history` | login | Task 3 |
@@ -34,6 +34,7 @@ The duplicate `/users/...` copies of the user routes were removed in Task 1.
 
 | Method | URL | Auth | Notes |
 |---|---|---|---|
+| GET | `/api/movies/` | public | active movies with the discovery parameters below; `page`, `page_size` (default 12, max 48); each result has genres, languages, poster, `min_price` and `popularity`; 400 for bad filters (Task 5) |
 | GET | `/api/movies/<slug>/reviews/` | public | visible reviews of a movie |
 | POST | `/api/movies/<slug>/reviews/` | login | `rating`, `title`, `body`; 400 unless the user has a confirmed booking for a finished show |
 | GET, PATCH, PUT | `/api/reviews/<id>/` | login, author only | other users get 404 |
@@ -64,3 +65,26 @@ Filters: `preset` (`today`, `7d`, `30d`, `month`, `year`; wins over dates), `fro
 
 Payment endpoints are throttled to 20 requests a minute per user. Errors come back as
 `{"error": "..."}` with status 400.
+
+### Movie discovery parameters (Task 5)
+
+Used by `/movies/` and `/api/movies/`. Every parameter is optional and they combine with AND.
+
+| Parameter | Example | Meaning |
+|---|---|---|
+| `q` (old name `search` still works) | `q=inseption` | full text on title and description, part of a title, or a title with small typos |
+| `genre` | `genre=action,drama` or `genre=action&genre=drama` | any of the genres (slugs) |
+| `language` | `language=hi` | any of the languages (codes) |
+| `city` | `city=mumbai` | has an upcoming show in an open theater in the city |
+| `theater` | `theater=3` | has an upcoming show in that theater |
+| `show_date` | `show_date=2026-12-24` | has a show that day (today or later) |
+| `time_slot` | `time_slot=evening,night` | morning 6-12, afternoon 12-16, evening 16-20, night 20-24 (IST) |
+| `time_from`, `time_to` | `time_from=18:00` | show start time range |
+| `release_from`, `release_to` | `release_from=2025-01-01` | release date range |
+| `min_rating` | `min_rating=4` | average rating at least this (0-5) |
+| `sort` | `sort=price_low` | `relevance` (default when searching), `popularity` (default otherwise), `newest`, `rating`, `price_low`, `price_high` |
+
+Show-based filters (city, theater, date and times) apply together to the same show, and
+`min_price` is the lowest base price among the shows that match them. Invalid values are
+reported and ignored on the page, and give 400 from the API.
+

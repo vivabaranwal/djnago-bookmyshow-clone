@@ -1,6 +1,6 @@
 # Performance
 
-Task 4 (admin dashboard) is below. Task 5 (movie discovery) will be added when it is built.
+Task 4 (admin dashboard) and Task 5 (movie discovery) are below.
 
 ## Task 4: admin dashboard
 
@@ -190,3 +190,99 @@ they were already well under target.
 - All timings are from a laptop. The free Render web service and Neon database are
   slower, and Neon pauses when idle, so the first dashboard load after a pause takes
   longer.
+
+## Task 5: movie discovery
+
+### Setup
+
+Same machine and database as Task 4 (PostgreSQL 16 in Docker, 100,000 load-test bookings).
+To test a bigger catalogue, `python manage.py seed_bookings --movies 5000 --count 0` adds
+5,000 generated movies with 1 to 3 genres, 1 to 2 languages, ratings and release dates
+(`--reset` removes them). That gives 5,018 active movies.
+
+`python manage.py benchmark_discovery` runs seven typical requests. Each one does what the
+movie list page does: count, fetch one page of 12, and the genre and language facet counts
+(4 queries). It prints the median of 5 runs after a warm-up, and `--explain FILE` saves
+`EXPLAIN (ANALYZE, BUFFERS)` for every query.
+
+### Results
+
+Median time for the whole request (4 queries, including the Python side), in ms:
+
+| Request | Results | Before | After |
+|---|---|---|---|
+| default list (sorted by popularity) | 5,018 | 321.2 | 56.2 |
+| search with a typo (`Inseption`) | 16 | 379.0 | 42.8 |
+| search a common word (`river`) | 507 | 369.7 | 67.1 |
+| genre + language, by rating | 331 | 50.2 | 53.7 |
+| city + evening, cheapest first | 18 | 72.6 | 54.3 |
+| released in 2025, newest | 1,544 | 31.6 | 35.1 |
+| page 50, newest | 5,018 | 323.3 | 55.9 |
+
+After the changes, the database time for the four queries together is 6 ms to 35 ms. The
+rest is Django building the queries and the round trips to Docker on Windows. The three
+requests that were already fast stayed within the noise.
+
+### What was changed and why it is faster
+
+### 1. Turn off JIT compilation (about 230 ms per query)
+
+The plan for the default list showed `JIT: ... Total 236.858 ms` and `Execution Time:
+291.920 ms`. PostgreSQL compiled the query to machine code because its estimated cost
+(one popularity subquery per movie) passed `jit_above_cost`, but the query itself only
+ran for about 55 ms. JIT pays off for reports that run for seconds, not for web requests,
+so every connection now runs `SET jit = off` (`movies/signals.py`). This took the default
+list from 321 ms to 119 ms by itself.
+
+### 2. Make search use indexes (search 380 ms to 43 ms)
+
+Search combines three tests with OR: full text on title and description, `icontains` on
+the title, and trigram word similarity on the title for typos. With no usable index,
+PostgreSQL read all 5,018 rows and ran all three tests on each (`Seq Scan ... Rows Removed
+by Filter: 5002`), four times per request.
+
+- A GIN index on the same `SearchVector("title", "description")` expression the query uses.
+- A GIN trigram index on `UPPER(title)`. Django compiles `icontains` to
+  `UPPER(title) LIKE UPPER(...)`, so an index on plain `title` would not help it. The typo
+  test was changed to `UPPER(title) %> 'text'` (trigrams ignore case, so the matches are
+  the same) and now uses the same index.
+- The similarity threshold moved from a `rank >= 0.4` filter, which no index can use, to
+  the `pg_trgm.word_similarity_threshold` setting that the `%>` operator reads.
+
+The plan is now a `BitmapOr` of the two GIN indexes, then a check of only the matching
+rows: 3 ms for the typo count instead of 54 ms.
+
+### 3. Popularity: let PostgreSQL skip old shows (default list 119 ms to 56 ms)
+
+Popularity counts confirmed bookings from the last 30 days. The subquery filtered on
+`confirmed_at`, which forced PostgreSQL to read all 7,136 recent confirmed bookings once
+per show of the movie. Every booking is confirmed before its show starts, so adding
+`show.start_time >= 30 days ago` cannot change the result, but it lets a new partial index
+on `(show, confirmed_at) WHERE status = 'CONFIRMED'` and the show index skip old shows.
+Tested separately, this subquery went from 56 ms to 17 ms for the full list.
+
+### 4. Other indexes
+
+- `movie_rating_sort_idx` on `(average_rating DESC, rating_count DESC, id DESC) WHERE
+  is_active` matches the rating sort, including its tie-breakers.
+- `show_movie_upcoming_idx` on `(movie, start_time) WHERE is_active`, for "does this movie
+  have an upcoming show" and the cheapest-price subquery.
+
+### Things that were right from the start
+
+- Genre, language and show filters use `EXISTS` subqueries rather than joins, so a movie
+  with several matching genres or shows appears once and the count is right without
+  `DISTINCT`.
+- Every sort ends with `-id`, so equal rows keep a fixed order and pages never repeat or
+  skip a movie.
+- The page, the JSON API and the recommendations use a fixed number of queries whatever
+  the page size (tested with `CaptureQueriesContext`).
+
+### Limits
+
+- The settings in step 1 and 2 are session settings, so the database must be reached
+  directly, not through a transaction pooler. The deployment guide already says to turn
+  Neon's pooling off.
+- Popularity is still computed per movie for the default sort. With a much larger
+  catalogue it should become a column refreshed by a Celery task.
+
