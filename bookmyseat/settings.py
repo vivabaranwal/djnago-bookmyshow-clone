@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "bookings",
     "reviews",
     "payments",
+    "analytics",
 ]
 
 MIDDLEWARE = [
@@ -168,6 +169,10 @@ CELERY_BEAT_SCHEDULE = {
 SEAT_HOLD_SECONDS = 120
 SEAT_HOLD_MAX_SECONDS = 300
 MAX_SEATS_PER_BOOKING = 10
+# Admin dashboard: how long widget results are reused, and the auto-refresh interval.
+DASHBOARD_CACHE_SECONDS = 30
+DASHBOARD_REFRESH_SECONDS = 30
+
 PAYMENT_MAX_ATTEMPTS = 3
 BOOKING_CANCEL_CUTOFF_HOURS = env.int("BOOKING_CANCEL_CUTOFF_HOURS", default=2)
 
