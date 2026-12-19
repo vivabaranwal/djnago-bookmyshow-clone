@@ -1,12 +1,15 @@
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
+from django.contrib.postgres.search import SearchVector
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import F, Func, Q
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 
 from .validators import (
@@ -80,6 +83,10 @@ class CastMember(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.get_role_type_display()})"
+
+
+# Full-text document for movie search.
+SEARCH_VECTOR = SearchVector("title", "description", config="english")
 
 
 class Movie(models.Model):
@@ -271,3 +278,23 @@ class Show(models.Model):
             raise ValidationError({"end_time": "End time must be after the start time."})
         if self.screen_id and self.start_time and self.end_time:
             check_show_overlap(self)
+
+
+class RecentlyViewed(models.Model):
+    """Movies a logged-in user opened, newest first; trimmed to the last 30 per user."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recently_viewed"
+    )
+    movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name="viewed_by")
+    viewed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-viewed_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "movie"], name="one_view_row_per_user_movie")
+        ]
+        indexes = [models.Index(fields=["user", "-viewed_at"], name="viewed_user_recent_idx")]
+
+    def __str__(self):
+        return f"{self.user} viewed {self.movie}"

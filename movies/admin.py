@@ -10,6 +10,7 @@ from .models import (
     Movie,
     MovieCast,
     MoviePoster,
+    RecentlyViewed,
     Screen,
     Show,
     Theater,
@@ -147,3 +148,12 @@ class ShowAdmin(admin.ModelAdmin):
     autocomplete_fields = ["movie", "screen"]
     list_select_related = ["movie", "screen__theater", "language"]
     date_hierarchy = "start_time"
+
+
+@admin.register(RecentlyViewed)
+class RecentlyViewedAdmin(admin.ModelAdmin):
+    list_display = ["user", "movie", "viewed_at"]
+    list_select_related = ["user", "movie"]
+    search_fields = ["user__username", "movie__title"]
+    raw_id_fields = ["user", "movie"]
+    date_hierarchy = "viewed_at"
