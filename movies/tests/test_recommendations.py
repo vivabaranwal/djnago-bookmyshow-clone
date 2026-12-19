@@ -89,8 +89,10 @@ class MovieDetailQueryTests(TestCase):
         small = self.count_queries(self.build(2))
         large = self.count_queries(self.build(12))
         self.assertEqual(small, large)
-        # movie, 4 prefetches, review count, 3 rows; an empty review page needs no query
-        self.assertEqual(large, 9)
+        # movie, 4 prefetches, review count, 3 rows; an empty review page needs no query.
+        # Plus 4 for keeping an anonymous visitor's recently viewed list in the session
+        # (read, begin, save, commit).
+        self.assertEqual(large, 13)
 
     def test_inactive_movie_is_404(self):
         movie = make_movie(is_active=False)
