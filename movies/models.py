@@ -3,11 +3,13 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
+from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.contrib.postgres.search import SearchVector
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import F, Func, Q
+from django.db.models.functions import Upper
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
@@ -85,7 +87,7 @@ class CastMember(models.Model):
         return f"{self.name} ({self.get_role_type_display()})"
 
 
-# Full-text document for movie search.
+# Full-text document for movie search; the GIN index below is built on this exact expression.
 SEARCH_VECTOR = SearchVector("title", "description", config="english")
 
 
@@ -116,7 +118,18 @@ class Movie(models.Model):
 
     class Meta:
         ordering = ["-release_date", "title"]
-        indexes = [models.Index(fields=["release_date"], name="movie_release_date_idx")]
+        indexes = [
+            models.Index(fields=["release_date"], name="movie_release_date_idx"),
+            GinIndex(SEARCH_VECTOR, name="movie_search_vector_idx"),
+            GinIndex(OpClass(Upper("title"), name="gin_trgm_ops"), name="movie_title_trgm_idx"),
+            models.Index(
+                F("average_rating").desc(),
+                F("rating_count").desc(),
+                F("id").desc(),
+                condition=Q(is_active=True),
+                name="movie_rating_sort_idx",
+            ),
+        ]
 
     def __str__(self):
         return self.title
@@ -243,6 +256,11 @@ class Show(models.Model):
         indexes = [
             models.Index(fields=["start_time"], name="show_start_time_idx"),
             models.Index(fields=["screen", "start_time"], name="show_screen_start_idx"),
+            models.Index(
+                fields=["movie", "start_time"],
+                condition=Q(is_active=True),
+                name="show_movie_upcoming_idx",
+            ),
         ]
         constraints = [
             models.CheckConstraint(

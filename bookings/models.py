@@ -55,6 +55,12 @@ class Booking(models.Model):
                 name="booking_sold_covering_idx",
             ),
             models.Index(fields=["created_at"], name="booking_created_idx"),
+            # Movie popularity: recent confirmed bookings per show.
+            models.Index(
+                fields=["show", "confirmed_at"],
+                condition=models.Q(status="CONFIRMED"),
+                name="booking_show_confirmed_idx",
+            ),
         ]
 
     def __str__(self):
