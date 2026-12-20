@@ -615,6 +615,30 @@ Every widget answers in under 160 ms for both ranges. Why the indexes and rewrit
   project.
 - `python manage.py check --deploy` with production settings reports no issues.
 
+**End-to-end run (21 Dec 2026).** A script drove the local server and Celery worker over
+HTTP with 100,029 bookings in the database:
+
+| Step | Result |
+|---|---|
+| register a new user, log in | redirected to the profile, then home |
+| search "inseption" | Inception found |
+| open the movie, hold 2 seats | 201 |
+| start payment | real Razorpay test order created |
+| `payment.captured` webhook, signed, sent twice with different event ids | booking confirmed once, one successful payment |
+| same webhook with a wrong signature | 400 |
+| ticket email | sent by the worker ("Your ticket for Inception") |
+| PDF download, QR verification link | 17,625 byte PDF; verify page says VALID |
+| booking history | lists the booking |
+| dashboard as a customer | 403 |
+| review after the show (show moved into the past, then back) | 201, verified review |
+| dashboard as `demo_admin` | 200 in 126 ms |
+| CSV exports, one year | all 200; full bookings export of 100,032 lines streamed in 7.3 s |
+
+On the live site: the home page, movie list, typo search, API and movie page return 200
+without logging in, the dashboard redirects to login, a forged ticket link returns 404,
+and HSTS, `nosniff` and `X-Frame-Options: DENY` headers are sent. A real Razorpay test
+payment through the checkout window on the live site is done by hand (section 10).
+
 ## 7. Links and access
 
 - Live site: https://bookmyseat-mv45.onrender.com (opens without logging in; on the free
@@ -658,6 +682,7 @@ development only.
 ## 10. Submission checklist
 
 - [ ] All 6 tasks implemented in the same project, integrated, and working on the live URL
+  (local end-to-end run passes, section 6; one live test payment still to be made by hand)
 - [x] Live URL opens without login (home page returns 200 with no session)
 - [x] GitHub repo is public
 - [ ] Report is complete, including admin credentials and the performance explanation
