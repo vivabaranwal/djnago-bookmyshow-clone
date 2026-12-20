@@ -47,3 +47,11 @@
 - I added "Recommended for You", based on the user's bookings and recently viewed movies, with a reason for each pick and popular movies for new or anonymous users.
 - I generated 5,000 movies and measured before and after: turning off JIT, adding GIN search indexes and an index for popularity brought the slowest request from 380 ms to under 70 ms. 234 tests pass.
 
+## 20 Dec 2026: Task 6, PDF tickets and confirmation emails
+
+- I added a PDF ticket for every confirmed booking with the movie, theater, screen, show time, seats, booking ID, payment reference and a QR code that opens a signed verification page.
+- Staff can check a ticket in from that page once; the page shows valid, invalid, already used or cancelled without any customer details.
+- After payment the ticket is generated and emailed by Celery in the background, with automatic retries, a FAILED status after the last retry, a resend action in the admin and a sweep task that catches anything missed while Redis or the worker was down.
+- Users can download their tickets from My Bookings. Only the owner or staff can.
+- While testing with Redis stopped I found that queueing a task hung on the result backend; turning off task results and adding short timeouts fixed it. 260 tests pass.
+

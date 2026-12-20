@@ -375,4 +375,67 @@ home page logged in with reasons, and `/api/movies/?genre=action` in the browser
 
 ### Task 6: Automated Ticket Generation and Email Confirmation
 
-Not started.
+**PDF ticket.** Drawn with ReportLab on one A4 page (`tickets/pdf.py`): a brand header,
+a bordered ticket with the poster thumbnail, movie title, certification, language and
+duration, theater name and address, screen, show date and time, the seats grouped by
+category (for example "Gold: F7, F8, F9"), booking ID, Razorpay payment reference, amount
+paid, the customer's name and the issue time, then a perforated divider, a stub with the
+QR code, and a terms line. The canvas is built with `invariant=1` and the issue time is
+stored, so rebuilding a ticket gives exactly the same file.
+
+**QR code.** It holds only a link, `SITE_URL/tickets/verify/<booking ref>/<signature>/`,
+where the signature is an HMAC of the booking reference made with Django's `Signer` and
+the secret key. No personal data is in it. The public page shows VALID, INVALID (bad or
+changed signature), ALREADY USED or CANCELLED, with the movie, show, theater and seats but
+not the customer. Staff see a "Mark as used" button that sets `Booking.checked_in_at`
+under a row lock, so a ticket can only be checked in once.
+
+**Storage.** A `Ticket` row per booking keeps the PDF (`pdf_file`), `generated_at`,
+`email_status`, `email_attempts`, `last_error` and `sent_at`. The PDF is stored in the
+database rather than the media bucket because the bucket is public and a ticket holds
+personal details; each file is about 20 to 40 KB.
+
+**Email with Celery.** When `confirm_payment` confirms a booking it marks the ticket email
+PENDING in the same transaction, and after commit queues a chain:
+`generate_ticket_pdf` then `send_ticket_email`. The email is HTML plus plain text, with
+the subject "Your ticket for <movie> | <booking ref>", a summary, links to the booking and
+the download, and the PDF attached. The booking never waits for email:
+
+- queueing happens after the commit and is wrapped so any broker error is logged, not
+  raised; with Redis stopped, confirmation still succeeds, and the queue attempt gives up
+  after about 2 seconds (Celery task results are turned off, which removed a hang on the
+  result backend found while testing this);
+- `send_ticket_email` retries automatically on SMTP and connection errors
+  (`autoretry_for`, exponential backoff with jitter up to 10 minutes, 5 retries,
+  `acks_late`), records each attempt and error, and marks the email FAILED after the
+  last retry;
+- it is idempotent: it locks the Ticket row and does nothing if the email was already
+  sent, so retries, duplicates and the sweep can never send twice;
+- a Celery beat task every 5 minutes queues again any ticket email still PENDING or
+  FAILED for a booking confirmed in the last 24 hours, so nothing is lost if Redis or the
+  worker was down;
+- the admin has a "Resend ticket email" action, and cancelling a booking sends a short
+  cancellation email.
+
+Development uses the console email backend; production uses Gmail SMTP with an app
+password (steps in `docs/DEPLOYMENT.md`).
+
+**Download.** "Download Ticket (PDF)" is on every confirmed booking in My Bookings and on
+the booking page (`/bookings/<ref>/ticket.pdf`). Only the owner or staff can download it,
+other users get 404 so they cannot tell the booking exists, anonymous users are sent to
+login, and a missing file is rebuilt on the spot.
+
+**Tests.** The PDF text (read with pypdf) contains the booking ID, payment reference,
+movie, theater, seats and amount; the QR code image is decoded with zxing-cpp and equals
+the signed verification URL; changed signatures are rejected; rebuilding gives the same
+bytes. With eager Celery: one email with the PDF attached; two SMTP failures then success;
+FAILED after the last retry; confirmation still succeeds when sending raises and when the
+broker is down; no second email on a repeated task; the sweep sends leftovers and skips
+recent, old and exhausted ones; resend; the cancellation email; download permissions; and
+the verification and check-in states. I also checked the real path by hand with a Celery
+worker on Redis (the chain ran and the console showed the email with the PDF attached) and
+with Redis stopped.
+
+**Screenshots to capture.** A ticket PDF, the email in Gmail with the attachment, the
+verification page for a valid ticket, the same page after check-in (ALREADY USED), the
+Download button in My Bookings, and the Tickets list in the admin with the resend action.
