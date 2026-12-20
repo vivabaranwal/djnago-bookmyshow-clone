@@ -1,5 +1,6 @@
 """Django settings. Secrets and per-environment values come from env vars (see .env.example)."""
 
+import sys
 from pathlib import Path
 
 import environ
@@ -149,7 +150,9 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="BookMySeat <no-reply@exa
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://localhost:6379/1")
 CELERY_TIMEZONE = TIME_ZONE
-CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+# Tasks run inline during `manage.py test`, so tests never need Redis or a worker.
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+CELERY_TASK_ALWAYS_EAGER = TESTING or env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 CELERY_TASK_ACKS_LATE = True
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_BEAT_SCHEDULE = {
@@ -163,6 +166,10 @@ CELERY_BEAT_SCHEDULE = {
     },
     "reconcile-payments": {
         "task": "payments.tasks.reconcile_payments_task",
+        "schedule": 300.0,
+    },
+    "sweep-ticket-emails": {
+        "task": "tickets.tasks.sweep_ticket_emails",
         "schedule": 300.0,
     },
 }
