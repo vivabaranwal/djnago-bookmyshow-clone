@@ -55,3 +55,11 @@
 - Users can download their tickets from My Bookings. Only the owner or staff can.
 - While testing with Redis stopped I found that queueing a task hung on the result backend; turning off task results and adding short timeouts fixed it. 260 tests pass.
 
+
+## 21 Dec 2026: Phase 7, integration and submission readiness
+
+- I ran the whole flow end to end on the local server with 100,000 bookings: register, search, movie page, seat hold, Razorpay test order, signed payment webhook (sent twice, confirmed once), ticket email and PDF, QR verification, history, a review after the show, and the dashboard with CSV exports.
+- Coverage is 83% overall and 92% to 99% on the service modules. ruff lint and format pass, and check --deploy reports no issues.
+- I removed an unused form, formatted the last base files, and wrote the README and an MIT license.
+- I finished the report with the official requirements, database changes, challenges, the concurrency and payment proofs, the performance tables, the security note and limitations.
+- The live database has 20,000 generated bookings for the dashboard.
