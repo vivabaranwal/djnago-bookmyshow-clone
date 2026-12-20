@@ -51,6 +51,9 @@
         </div>
         <div class="text-right">
           <strong>Rs {{ booking.total_amount }}</strong>
+          {% if booking.status == "CONFIRMED" %}
+          <div class="mt-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'ticket_download' booking.booking_ref %}">Download Ticket (PDF)</a></div>
+          {% endif %}
         </div>
       </div>
     </div>
