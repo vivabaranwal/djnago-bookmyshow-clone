@@ -167,6 +167,13 @@ full-text search, exclusion constraints), Redis 7, Celery 5 with django-celery-b
 Razorpay, ReportLab and qrcode, WhiteNoise, gunicorn, django-storages, Bootstrap 4,
 Chart.js. Hosted on Render with Neon PostgreSQL and Supabase Storage.
 
+## Security
+
+Secrets come from environment variables and `.env` is not tracked. The original base
+project committed a database URL and a dev secret key in its first commits (2024, before
+this fork); they were removed from the code in commit `ce6fb26` and are not used by this
+deployment. See section 8 of the report.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). The original base project had no license.
