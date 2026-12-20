@@ -4,7 +4,6 @@ ElevanceSkills Internship Project Report
 
 Author: Viva Baranwal
 
-> Draft. Grown section by section as each task is finished.
 
 ## 1. Project summary
 
@@ -28,7 +27,11 @@ PostgreSQL, Redis and Celery.
 
 ### Task 1: Movie Management with Trailer, Reviews and Ratings
 
-**Requirement.** Admins manage movies, genres, languages, cast, theaters and show
+**Official requirement.**
+
+> Create a complete movie management module where administrators can manage movies, genres, languages, cast members, theaters, and show schedules through the Django Admin panel or a custom admin interface. Each movie should support secure YouTube trailer embedding, multiple poster images, age certification, duration, and detailed descriptions. Registered users should be able to submit ratings and reviews only after booking and watching a movie, with the system automatically calculating the average rating. Reviews must support editing, reporting inappropriate content, and displaying verified viewer badges. The movie details page should also showcase similar movies based on genre and language, along with trending and recently released recommendations.
+
+**Summary.** Admins manage movies, genres, languages, cast, theaters and show
 schedules. Movies support secure YouTube trailers, multiple posters, age
 certification, duration and descriptions. Registered users can rate and review a
 movie only after booking and watching it, with an automatic average rating.
@@ -94,11 +97,27 @@ every change, report rules and auto-hide, recommendation queries, constant query
 count on the movie page, admin pages, API permissions, and the legacy data
 migration.
 
+**Database changes.** `movies` gained `Genre`, `Language`, `CastMember`, `MovieCast`,
+`MoviePoster`, `City`, `Screen` and `Show`; the old `Theater` table, which really held one
+showtime each, became a real theater with screens, and its rows were moved into `Show`
+by a data migration (`movies/0003_move_legacy_data`). A PostgreSQL exclusion constraint
+stops two shows overlapping on one screen. `reviews` added `Review` (one per user per
+movie, rating 1 to 5 by a check constraint) and `ReviewReport` (one per user per review).
+
+**Challenges.** The base project stored each showtime as a "theater" row, so real
+theaters, screens and shows had to be pulled out of existing data without losing
+bookings; a migration test checks the move. Overlapping shows could only be prevented
+reliably in the database, which is why an exclusion constraint backs up the form check.
+
 **Screenshots to capture.** Movie details page (top and recommendation rows),
 review form and a verified review, admin movie edit page with poster and cast
 inlines, admin reported reviews list.
 
 ### Task 2: Smart Seat Reservation with Live Availability
+
+**Official requirement.**
+
+> Implement an advanced seat reservation system where users can select multiple seats while viewing live seat availability. Selected seats must remain temporarily reserved for 2 minutes, after which they are automatically released if payment is not completed. Multiple users attempting to reserve the same seats simultaneously must never result in duplicate bookings. Users should be able to modify their seat selection before payment, and the system should display clear status indicators for available, reserved, and booked seats. Seat reservation must be implemented using Django transactions to maintain consistency and should continue working correctly under concurrent booking requests.
 
 **What was built.** Every screen has a seat grid (`Seat`, with Silver, Gold and
 Premium rows and a price multiplier) and every show has one `ShowSeat` row per
@@ -160,11 +179,27 @@ Seats reserved: 5 by 1 hold(s)
 PASS: exactly one user got the seats
 ```
 
+**Database changes.** `bookings` added `Seat` (the grid of a screen, with category and
+price multiplier), `ShowSeat` (one row per seat per show, the row that gets locked, with
+check constraints that a reserved seat has an owner and an expiry and a booked seat has a
+booking) and `SeatHold`. The old per-show seat tables were moved into these and dropped
+(`movies/0006_remove_legacy_seats`).
+
+**Challenges.** Two users asking for overlapping seats (A1-A3 and A3-A5) could deadlock
+if each locked rows in its own order, so every request locks seats sorted by id. The
+concurrency tests use real threads; at first a stuck thread could hang the whole test run
+for hours (it did, overnight, during Task 3), so every barrier and join now has a timeout
+and the test fails instead of waiting forever.
+
 **Screenshots to capture.** Seat map with all four states, the checkout step
 with the countdown and price table, the "seats were released" message, and the
 stress command output.
 
 ### Task 3: Complete Payment Workflow with Booking Management
+
+**Official requirement.**
+
+> Integrate Razorpay or Stripe to support secure online ticket payments. The system must handle successful payments, failed transactions, cancelled payments, payment retries, and webhook verification entirely on the server side. Bookings should only be confirmed after successful payment verification, while failed payments should automatically release reserved seats. Every transaction must be recorded with its payment status and transaction ID, and users should be able to view their complete payment and booking history from their profile. Duplicate payment confirmations must never create duplicate bookings.
 
 **Provider.** Razorpay in test mode. The key id, key secret and webhook secret
 come from `.env`; only the key id is ever sent to the browser.
@@ -235,12 +270,28 @@ that history pages only show the owner's data.
 listed in Razorpay's documentation under "Test Card Details"; any future expiry
 date and any CVV work in test mode.
 
+**Database changes.** `payments` added `Payment` (one row per attempt, unique per
+booking and attempt number, unique Razorpay order and payment ids), `Refund` and
+`WebhookEvent` (unique event id, so each webhook is processed once). `Booking` gained
+status, total, `seat_ids`, and confirmation and cancellation times
+(`bookings/0004_booking_payment_fields`).
+
+**Challenges.** A payment can finish after the 2 minute hold has expired. The seats are
+then booked if they are still free, and otherwise the booking fails and the money is
+refunded automatically. The browser callback, the webhook and the reconcile job can all
+report the same payment, so confirmation locks the booking and payment rows and only the
+first one changes anything.
+
 **Screenshots to capture.** Razorpay Checkout over the seat page, the confirmed
 booking page, a failed or cancelled payment with the retry buttons, the
 Payment History tab, a cancelled booking with its refund, and the Payment and
 Webhook event lists in the admin.
 
 ### Task 4: Admin Dashboard with Real-Time Business Insights
+
+**Official requirement.**
+
+> Build a comprehensive Admin Dashboard that provides real-time business insights including total revenue (daily, weekly, monthly, yearly), booking trends, occupancy percentage for each theater, most booked movies, top-performing theaters, peak booking hours, cancellation and refund statistics, and user growth reports. The dashboard must support filtering by custom date ranges and export reports as CSV. Only authorized admins should have access using Django's authentication and permission system. All analytics must be generated using optimized Django ORM aggregations without loading unnecessary records into memory and should perform efficiently with at least 100,000 bookings. Students must optimize queries using proper indexing and explain the performance improvements achieved. **(Admin credentials must be shared in the report.)**
 
 **Access.** The dashboard is at `/dashboard/`. A permission `analytics.view_dashboard`
 (on a table-less helper model) is given to a group "Analytics Admin" created by a
@@ -315,11 +366,26 @@ fixed query counts per widget and a query budget per endpoint; caching; CSV head
 file name, filters and formula protection; and a smoke test that seeds load data, loads
 every widget and resets it.
 
+**Database changes.** No new tables with data: `analytics` has a table-less `Dashboard`
+model that only carries the permission, and a migration creates the "Analytics Admin"
+group. Indexes: a partial covering index on `Booking.confirmed_at`, one on
+`Booking.created_at` and one on `auth_user.date_joined`.
+
+**Challenges.** With 100,000 bookings the occupancy and top-theater widgets took up to
+931 ms because PostgreSQL sorted about 570,000 seat rows by text columns; splitting the
+query in two brought them to 103 and 152 ms. My first benchmark also measured memory and
+time in the same pass, which made the CSV timing meaningless, so they are now measured
+separately.
+
 **Screenshots to capture.** The dashboard with KPI cards and the revenue chart, the
 heatmap, the occupancy table with a theater expanded, a filtered view, an exported CSV
 opened in a spreadsheet, and the 403 page for a normal user.
 
 ### Task 5: Movie Discovery with Search, Filters and Recommendations
+
+**Official requirement.**
+
+> Develop a feature-rich movie discovery module allowing users to search movies by title and filter them using genre, language, city, theater, release date, rating, and show timings. Users should also be able to sort results by popularity, newest releases, rating, and ticket price. The application should dynamically display the number of matching movies after each filter is applied and support pagination for large datasets. Additionally, implement a "Recommended for You" section based on users' booking history and recently viewed movies. All filtering must be performed efficiently using optimized Django ORM queries.
 
 **Search.** One search box on `/movies/` looks at titles and descriptions with PostgreSQL
 full-text search (`SearchVector`, `websearch` queries, ranked with `SearchRank`), also
@@ -369,11 +435,26 @@ with its page size cap and errors, a fixed number of queries whatever the page s
 recommendation scores and reasons worked out by hand, cold start, caching and its reset,
 view tracking with the 30-movie limit, and moving anonymous views to the account on login.
 
+**Database changes.** The `pg_trgm` extension; a `RecentlyViewed` table (one row per
+user and movie); GIN indexes on the search document and on trigrams of `UPPER(title)`; a
+partial index for the rating sort; a partial index on `Show (movie, start_time)`; and a
+partial index on confirmed bookings by show for popularity.
+
+**Challenges.** The first search took 380 ms on 5,000 movies. The query plans showed
+that most of that was PostgreSQL's JIT compiler (about 230 ms per query), which was turned
+off for the app's connections, and that `icontains` could not use an index on the plain
+title, so the trigram index is built on `UPPER(title)`. A typo threshold of 0.3 also
+matched unrelated titles ("Inseption" found Inside Out 2), so it was raised to 0.4.
+
 **Screenshots to capture.** Search with a typo, the sidebar with several filters and the
 chips, an empty result with suggestions, sorting by price, page 2 of a filtered list, the
 home page logged in with reasons, and `/api/movies/?genre=action` in the browser.
 
 ### Task 6: Automated Ticket Generation and Email Confirmation
+
+**Official requirement.**
+
+> After a successful booking, automatically generate a professional PDF ticket containing movie details, theater, screen, show timing, booked seats, booking ID, payment reference, and a QR code for verification. The ticket must be emailed to the user using asynchronous background processing with Celery. Users should also be able to download previously booked tickets from their booking history. Failed email deliveries must be retried automatically, and the booking process should never wait for email delivery to complete.
 
 **PDF ticket.** Drawn with ReportLab on one A4 page (`tickets/pdf.py`): a brand header,
 a bordered ticket with the poster thumbnail, movie title, certification, language and
@@ -436,6 +517,153 @@ the verification and check-in states. I also checked the real path by hand with 
 worker on Redis (the chain ran and the console showed the email with the PDF attached) and
 with Redis stopped.
 
+**Database changes.** A `Ticket` table (one per booking: PDF, generation time and email
+status, attempts, last error and send time) and `Booking.checked_in_at`.
+
+**Challenges.** Testing with Redis stopped showed that queueing the email hung inside
+the payment request, because Celery first subscribed to the task result on Redis. Task
+results are not used anywhere, so they were turned off and short connection timeouts were
+added; the booking now goes through and the email is sent later by the sweep.
+
 **Screenshots to capture.** A ticket PDF, the email in Gmail with the attachment, the
 verification page for a valid ticket, the same page after check-in (ALREADY USED), the
 Download button in My Bookings, and the Tickets list in the admin with the resend action.
+
+## 4. Correctness proofs
+
+**Seat locking (Task 2).** `python manage.py stress_seats --users 50 --seats 5` sends 50
+users at the same 5 seats of a show on the running server:
+
+```
+Show 38: 50 users racing for 5 seats
+Responses: {201: 1, 409: 49}
+Seats reserved: 5 by 1 hold(s)
+PASS: exactly one user got the seats
+```
+
+The thread tests in `bookings/tests/test_concurrency.py` show the same with 20 users, and
+that overlapping requests (A1-A3 and A3-A5) never deadlock.
+
+**Payment idempotency (Task 3).** `payments/tests/test_concurrency.py` starts 10 threads
+that confirm the same payment at the same moment, as the browser callback, the webhook and
+the reconcile job could. The result is exactly one `CONFIRMED`, nine `already_processed`,
+one confirmed booking and one set of booked seats. Other tests cover a webhook delivered
+three times, the callback plus the webhook, a second payment for an already confirmed
+booking (refunded automatically) and a payment arriving after the seat hold ended.
+
+**Ticket emails (Task 6).** A repeated or late send task never sends a second email, and
+confirmation still succeeds when sending fails or the broker is down.
+
+## 5. Performance
+
+Measured with generated data: 100,000 bookings over 15 months for the dashboard, and
+5,000 extra movies for discovery. Full numbers and query plans are in
+`docs/PERFORMANCE.md`.
+
+**Admin dashboard (Task 4), times in ms:**
+
+| Widget | Range | Before | After | What changed |
+|---|---|---|---|---|
+| summary (KPI cards) | 30 d | 49.7 | 32.4 | covering index (partly used) |
+| revenue series | 30 d | 17.1 | 6.9 | covering index |
+| booking trends | 30 d | 26.9 | 16.8 | covering index |
+| occupancy | 30 d | 145.1 | 55.2 | query rewrite |
+| top theaters | 30 d | 130.3 | 71.2 | query rewrite |
+| user growth | 30 d | 14.1 | 6.9 | `date_joined` index, covering index |
+| occupancy | 365 d | 680.1 | 103.4 | query rewrite |
+| top theaters | 365 d | 931.0 | 152.4 | query rewrite |
+| peak hours | 365 d | 119.8 | 140.1 | none (noise) |
+
+Every widget answers in under 160 ms for both ranges. Why the indexes and rewrites help:
+
+- Occupancy and top theaters counted booked seats with `COUNT(DISTINCT)` grouped by text
+  columns, which made PostgreSQL sort about 570,000 seat rows and spill to disk. Counting
+  per screen id first and adding the names in a second small query removed the sort.
+- The partial covering index on `Booking.confirmed_at` includes every column the widgets
+  read, so the 30-day widgets read only the index (18 times fewer pages for the revenue
+  series) and never touch the table.
+- For a full year most rows match, so a sequential scan is the right plan and those
+  widgets did not change.
+
+**Movie discovery (Task 5), whole request (count, one page, facet counts) in ms:**
+
+| Request | Before | After |
+|---|---|---|
+| default list (by popularity) | 321.2 | 56.2 |
+| search with a typo | 379.0 | 42.8 |
+| search a common word | 369.7 | 67.1 |
+| page 50, newest | 323.3 | 55.9 |
+
+- About 230 ms per query was PostgreSQL's JIT compiler, which only pays off for long
+  reports; it is turned off for the app's connections.
+- Search ran three tests on every movie. GIN indexes on the full-text document and on
+  trigrams of `UPPER(title)` (which is what `icontains` compiles to) let PostgreSQL
+  combine index results instead.
+- Popularity counted recent bookings per movie by reading all recent confirmed bookings
+  for every show. A partial index plus a bound on the show start time (which cannot change
+  the result) lets it skip old shows.
+
+## 6. Quality
+
+- 260 automated tests, all passing, on PostgreSQL 16 (`python manage.py test`). Celery
+  tasks run inline in tests.
+- Coverage 83% overall; the service modules are between 92% and 99% (payment services
+  92%, seat service 97%, analytics services 99%, discovery 92%, recommendations 95%,
+  ticket services 96%). The Razorpay gateway wrapper is 64% because tests replace the
+  real API calls.
+- `ruff check` (including import order) and `ruff format --check` pass on the whole
+  project.
+- `python manage.py check --deploy` with production settings reports no issues.
+
+## 7. Links and access
+
+- Live site: https://bookmyseat-mv45.onrender.com (opens without logging in; on the free
+  plan the first request after a quiet period can take up to a minute)
+- GitHub: https://github.com/vivabaranwal/djnago-bookmyshow-clone (public)
+- Customer account: `demo_user`. Password: [fill in before submission].
+- Admin account (staff, superuser and "Analytics Admin" group, throwaway demo account):
+  `demo_admin`. Password: [fill in before submission].
+- Razorpay is in test mode. Pay by UPI with `success@razorpay` (or `failure@razorpay` to
+  see a failed payment); test cards are listed in Razorpay's documentation under "Test
+  Card Details". No real money moves.
+- The live database holds the demo catalogue and 20,000 generated past bookings in
+  hidden "Loadtest Cinema" theaters, so the dashboard has a year of data.
+
+## 8. Security note
+
+All secrets are read from environment variables; `.env` is not tracked. The original base
+project had committed a Render PostgreSQL URL with its password and a
+`django-insecure-` secret key in its first commits (October 2024, before this fork).
+Phase 0 removed both from the code (commit `ce6fb26`) and nothing in this deployment uses
+them. They remain in the early history because the upstream repository still publishes
+them, so rewriting this fork's history would not remove them from public view and would
+change every commit hash. The only other credential in history is the local Docker
+database password in `.env.example` and `docker-compose.yml`, which is for local
+development only.
+
+## 9. Limitations and future work
+
+- Render's free plan sleeps when idle, so the first request can take up to a minute, and
+  the Celery worker shares the web container. A paid plan would run the worker and beat as
+  separate services (`RUN_CELERY_IN_WEB=false`).
+- Payments use Razorpay test mode only.
+- Popularity is computed per request; with a much larger catalogue it should become a
+  column refreshed by a Celery task.
+- The PDF uses the built-in Helvetica font, so titles in non-Latin scripts would need an
+  embedded Unicode font.
+- The live seat map polls every 3 seconds; WebSockets would push changes instantly.
+- Ticket check-in uses the browser on a staff phone; a dedicated scanner app would work
+  offline.
+
+## 10. Submission checklist
+
+- [ ] All 6 tasks implemented in the same project, integrated, and working on the live URL
+- [x] Live URL opens without login (home page returns 200 with no session)
+- [x] GitHub repo is public
+- [ ] Report is complete, including admin credentials and the performance explanation
+  (credentials still to be filled in)
+- [x] Tests pass (260) and no secrets of this project are committed (section 8)
+- [x] Demo data is present on the live site (18 movies, shows, demo bookings, 20,000
+  generated bookings)
+- [ ] The submission is one-time, cannot be edited, and ends the internship. Do not click
+  Submit until every item above is checked personally.
