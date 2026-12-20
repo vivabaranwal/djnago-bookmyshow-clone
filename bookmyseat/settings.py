@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "reviews",
     "payments",
     "analytics",
+    "tickets",
 ]
 
 MIDDLEWARE = [
