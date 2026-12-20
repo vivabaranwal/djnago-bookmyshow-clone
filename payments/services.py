@@ -15,6 +15,8 @@ from django.utils import timezone
 
 from bookings.models import Booking, SeatHold
 from bookings.services import seat_service
+from tickets import services as ticket_services
+from tickets.tasks import send_cancellation_email
 
 from . import gateway
 from .models import Payment, Refund, WebhookEvent
@@ -187,6 +189,8 @@ def confirm_payment(payment_pk, provider_payment_id, raw, signature_verified=Fal
         booking.status = Booking.Status.CONFIRMED
         booking.confirmed_at = timezone.now()
         booking.save(update_fields=["status", "confirmed_at"])
+        # The email is queued after commit and can never fail or slow down the booking.
+        ticket_services.request_email(booking)
     return booking, CONFIRMED
 
 
@@ -301,6 +305,9 @@ def cancel_booking(user, booking_ref):
         payment = booking.payments.filter(status=Payment.Status.SUCCESS).first()
         if payment:
             _create_refund(payment, "Booking cancelled by the user")
+        transaction.on_commit(
+            lambda: ticket_services.safe_delay(send_cancellation_email, booking.pk)
+        )
     return booking
 
 
