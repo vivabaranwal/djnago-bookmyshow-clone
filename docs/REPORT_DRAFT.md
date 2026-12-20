@@ -638,7 +638,18 @@ HTTP with 100,029 bookings in the database:
 On the live site: the home page, movie list, typo search, API and movie page return 200
 without logging in, the dashboard redirects to login, a forged ticket link returns 404,
 and HSTS, `nosniff` and `X-Frame-Options: DENY` headers are sent. A real Razorpay test
-payment through the checkout window on the live site is done by hand (section 10).
+payment through the checkout window on the live site (21 Dec 2026, test Netbanking):
+
+| Check | Result |
+|---|---|
+| booking `BMS-20261221-NBF4TH`, Kantara, seats J6 and J7 | CONFIRMED, Rs 800 |
+| Razorpay payment `pay_UEQaKBsNkVojGT` | SUCCESS, confirmed by the signed webhook |
+| webhook events for the payment | 2 received, booking confirmed once |
+| ticket | 19,368 byte PDF with QR, downloaded from the site |
+| ticket email | SENT on the first attempt, 4.5 seconds after confirmation |
+
+The payment completed about 2 minutes 20 seconds after the seat hold had ended. The
+seats were still free, so the late-payment path booked them as designed (Task 3, step 4).
 
 ## 7. Links and access
 
@@ -682,8 +693,8 @@ development only.
 
 ## 10. Submission checklist
 
-- [ ] All 6 tasks implemented in the same project, integrated, and working on the live URL
-  (local end-to-end run passes, section 6; one live test payment still to be made by hand)
+- [x] All 6 tasks implemented in the same project, integrated, and working on the live URL
+  (local end-to-end run and a live Netbanking test payment, section 6)
 - [x] Live URL opens without login (home page returns 200 with no session)
 - [x] GitHub repo is public
 - [ ] Report is complete, including admin credentials and the performance explanation
