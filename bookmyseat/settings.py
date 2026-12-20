@@ -173,6 +173,14 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 300.0,
     },
 }
+# If Redis is down, queueing a task gives up after about 2 seconds instead of hanging the request.
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 1}
+CELERY_BROKER_CONNECTION_TIMEOUT = 1
+# No code reads task results. Storing them would also make every queue call subscribe on
+# the result backend first, which hangs when Redis is unreachable.
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_REDIS_SOCKET_CONNECT_TIMEOUT = 1
+CELERY_REDIS_SOCKET_TIMEOUT = 5
 
 SEAT_HOLD_SECONDS = 120
 SEAT_HOLD_MAX_SECONDS = 300
