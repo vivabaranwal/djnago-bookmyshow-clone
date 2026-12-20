@@ -20,6 +20,9 @@ Updated at the end of every task.
 | GET | `/profile/history/?tab=bookings\|payments&status=&when=upcoming\|past&page=` | `history` | login | Task 3 |
 | GET | `/bookings/<booking_ref>/` | `booking_detail` | login, owner only (others get 404) | Task 3 |
 | POST | `/bookings/<booking_ref>/cancel/` | `cancel_booking` | login, owner only | Task 3 |
+| GET | `/bookings/<booking_ref>/ticket.pdf` | `ticket_download` | login; owner or staff, others get 404; confirmed bookings only; rebuilt if missing | Task 6 |
+| GET | `/tickets/verify/<booking_ref>/<signature>/` | `ticket_verify` | public (the QR code link); shows VALID, INVALID, ALREADY USED or CANCELLED with the show and seats, never the customer | Task 6 |
+| POST | `/tickets/verify/<booking_ref>/<signature>/check-in/` | `ticket_check_in` | staff; marks a valid ticket as used once | Task 6 |
 | POST | `/payments/webhook/razorpay/` | `razorpay_webhook` | Razorpay HMAC signature, no CSRF | Task 3 |
 | GET, POST | `/movies/<slug>/reviews/new/` | `review_create` | login | Task 1 |
 | GET, POST | `/reviews/<id>/edit/` | `review_edit` | login, author only | Task 1 |

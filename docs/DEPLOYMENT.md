@@ -85,6 +85,30 @@ in the dashboard if it is paused.
    The booking page should show it as confirmed, and the Razorpay dashboard should show the
    webhook delivered with status 200.
 
+### 6. Ticket emails (Gmail)
+
+Until this is done the app uses the console email backend: ticket emails are only printed
+in the Render logs, and everything else works.
+
+1. On the Google account that will send the emails, turn on 2-Step Verification
+   (https://myaccount.google.com/security).
+2. Open https://myaccount.google.com/apppasswords, create an app password named
+   `bookmyseat` and copy the 16-character code (spaces do not matter).
+3. In Render, under **Environment**, add:
+   - `EMAIL_BACKEND` = `django.core.mail.backends.smtp.EmailBackend`
+   - `EMAIL_HOST` = `smtp.gmail.com`, `EMAIL_PORT` = `587`, `EMAIL_USE_TLS` = `True`
+   - `EMAIL_HOST_USER` = the Gmail address
+   - `EMAIL_HOST_PASSWORD` = the app password
+   - `DEFAULT_FROM_EMAIL` = `BookMySeat <the same Gmail address>` (Gmail rewrites any
+     other sender)
+4. Save, wait for the redeploy, book a ticket and check the inbox of the account you booked
+   with. In the Django admin, **Tickets** shows each email's status, attempts and last
+   error, and the "Resend ticket email" action sends one again.
+
+The QR code on each ticket opens `SITE_URL/tickets/verify/...`, so `SITE_URL` must be the
+real public URL before tickets are issued. Tickets already generated keep the old link;
+delete their Ticket rows in the admin to have them rebuilt on the next download.
+
 ## Environment variables
 
 | Name | Required | Notes |
@@ -101,4 +125,4 @@ in the dashboard if it is paused.
 | `SEED_BOOKINGS_COUNT` | no | e.g. `20000`: on the first start, generates that many past bookings in inactive "Loadtest Cinema" theaters so the admin dashboard has data; later starts skip it |
 | `RUN_CELERY_IN_WEB` | no | `false` when Celery runs as its own service |
 | `BOOKING_CANCEL_CUTOFF_HOURS` | no | default 2 |
-| `EMAIL_*`, `DEFAULT_FROM_EMAIL` | Task 6 | SMTP settings for ticket emails |
+| `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` | for real emails | see step 6; without them emails go to the log |
