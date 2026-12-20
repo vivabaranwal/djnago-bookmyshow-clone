@@ -265,10 +265,11 @@ confirming the same payment at once, payment after hold expiry (seats free and
 seats taken), cancel and refund, refund API failure and retry, reconcile, and
 that history pages only show the owner's data.
 
-**Testing payments by hand (for the evaluator).** Use Razorpay test mode. UPI
-`success@razorpay` succeeds and `failure@razorpay` fails. Test card numbers are
-listed in Razorpay's documentation under "Test Card Details"; any future expiry
-date and any CVV work in test mode.
+**Testing payments by hand (for the evaluator).** Use Razorpay test mode. In the
+checkout choose Netbanking, pick any bank, and click "Success" on Razorpay's test bank
+page ("Failure" shows a failed payment). The checkout offers UPI only as a QR code, which
+cannot be paid in test mode. Test card numbers are listed in Razorpay's documentation
+under "Test Card Details". Finish the payment within the 2 minute seat hold.
 
 **Database changes.** `payments` added `Payment` (one row per attempt, unique per
 booking and attempt number, unique Razorpay order and payment ids), `Refund` and
@@ -647,9 +648,9 @@ payment through the checkout window on the live site is done by hand (section 10
 - Customer account: `demo_user`. Password: [fill in before submission].
 - Admin account (staff, superuser and "Analytics Admin" group, throwaway demo account):
   `demo_admin`. Password: [fill in before submission].
-- Razorpay is in test mode. Pay by UPI with `success@razorpay` (or `failure@razorpay` to
-  see a failed payment); test cards are listed in Razorpay's documentation under "Test
-  Card Details". No real money moves.
+- Razorpay is in test mode. Choose Netbanking, any bank, and click "Success" on the test
+  bank page ("Failure" to see a failed payment), within the 2 minute seat hold. No real
+  money moves.
 - The live database holds the demo catalogue and 20,000 generated past bookings in
   hidden "Loadtest Cinema" theaters, so the dashboard has a year of data.
 

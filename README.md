@@ -12,9 +12,9 @@ Built during the ElevanceSkills internship on top of a basic Django booking proj
   a quiet period can take up to a minute while the server wakes up)
 - Demo accounts: `demo_user` (customer) and `demo_admin` (staff, dashboard access). The
   passwords are given in the submitted project report, not in this repository.
-- Test payments: pay by UPI with `success@razorpay` (or `failure@razorpay` to see a failed
-  payment). Test cards are listed in Razorpay's documentation under "Test Card Details".
-  Razorpay is in test mode, so no real money moves.
+- Test payments: in the Razorpay window choose Netbanking, pick any bank and click
+  "Success" on the test bank page ("Failure" shows a failed payment). Pay within the
+  2 minute seat hold. Razorpay is in test mode, so no real money moves.
 
 ## Features
 

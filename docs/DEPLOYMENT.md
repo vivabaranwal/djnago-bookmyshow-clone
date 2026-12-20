@@ -81,7 +81,8 @@ in the dashboard if it is paused.
 1. Copy the service URL from the top of the Render page. If it is not
    `bookmyseat.onrender.com`, set `SITE_URL` to it under **Environment** and save (Render redeploys).
 2. Open the URL in a private window: the home page must load without logging in.
-3. Log in as `demo_user`, hold seats on an upcoming show and pay with UPI `success@razorpay`.
+3. Log in as `demo_user`, hold seats on an upcoming show and pay with Netbanking (any bank, then
+   "Success" on Razorpay's test bank page).
    The booking page should show it as confirmed, and the Razorpay dashboard should show the
    webhook delivered with status 200.
 
