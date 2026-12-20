@@ -1,0 +1,11 @@
+{% autoescape off %}
+Hi {{ booking.user.get_full_name|default:booking.user.username }},
+
+Your booking {{ booking.booking_ref }} for {{ booking.show.movie.title }} on {{ start|date:"D j M Y, g:i A" }} has been cancelled and its seats released.
+
+A full refund of INR {{ booking.total_amount }} has been started. It usually reaches your account in 5 to 7 working days.
+
+Booking details: {{ booking_url }}
+
+BookMySeat
+{% endautoescape %}

@@ -1,0 +1,21 @@
+{% autoescape off %}
+Hi {{ data.customer }},
+
+Your booking is confirmed. Your ticket is attached as a PDF; show its QR code at the entrance.
+
+{{ data.movie }} ({{ data.certification }}, {{ data.language }})
+{{ data.date }} at {{ data.time }}
+{{ data.theater }}, {{ data.screen }}
+{{ data.address }}
+Seats: {{ data.seats }}
+
+Booking ID: {{ data.booking_ref }}
+Payment reference: {{ data.payment_ref }}
+Amount paid: {{ data.amount }}
+
+View your booking: {{ booking_url }}
+Download the ticket again: {{ download_url }}
+
+Enjoy the show,
+BookMySeat
+{% endautoescape %}
