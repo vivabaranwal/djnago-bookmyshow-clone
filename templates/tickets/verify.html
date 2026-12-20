@@ -1,0 +1,42 @@
+{% extends "users/basic.html" %}
+{% block title %}Ticket check{% endblock %}
+
+{% block content %}
+<div class="py-4 mx-auto" style="max-width: 32rem;">
+  {% if status == "VALID" %}
+  <div class="alert alert-success text-center" role="status"><h2 class="h3 mb-0">&#10004; VALID</h2></div>
+  {% elif status == "ALREADY USED" %}
+  <div class="alert alert-warning text-center" role="status"><h2 class="h3 mb-0">&#9888; ALREADY USED</h2>
+    <p class="mb-0">Checked in {{ booking.checked_in_at|date:"j M Y, g:i A" }}</p></div>
+  {% elif status == "CANCELLED" %}
+  <div class="alert alert-danger text-center" role="status"><h2 class="h3 mb-0">&#10006; CANCELLED</h2>
+    <p class="mb-0">This booking was cancelled and is not valid for entry.</p></div>
+  {% else %}
+  <div class="alert alert-danger text-center" role="status"><h2 class="h3 mb-0">&#10006; INVALID</h2>
+    <p class="mb-0">This QR code is not a BookMySeat ticket, or it was changed.</p></div>
+  {% endif %}
+
+  {% if booking and status != "INVALID" %}
+  <div class="card">
+    <div class="card-body">
+      <h3 class="h5">{{ booking.show.movie.title }}</h3>
+      <dl class="row mb-0">
+        <dt class="col-4">Booking</dt><dd class="col-8">{{ booking.booking_ref }}</dd>
+        <dt class="col-4">Show</dt><dd class="col-8">{{ start|date:"D j M Y, g:i A" }}</dd>
+        <dt class="col-4">Theater</dt><dd class="col-8">{{ booking.show.screen.theater.name }}, {{ booking.show.screen.theater.city.name }}</dd>
+        <dt class="col-4">Screen</dt><dd class="col-8">{{ booking.show.screen.name }}</dd>
+        <dt class="col-4">Seats ({{ seat_count }})</dt><dd class="col-8">{{ seats|default:"-" }}</dd>
+      </dl>
+    </div>
+  </div>
+  {% if user.is_staff and status == "VALID" %}
+  <form method="post" action="{% url 'ticket_check_in' booking.booking_ref signature %}" class="mt-3">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary btn-lg btn-block">Mark as used and let in</button>
+  </form>
+  {% elif not user.is_staff %}
+  <p class="small text-muted mt-3">Staff sign in to check this ticket in.</p>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
