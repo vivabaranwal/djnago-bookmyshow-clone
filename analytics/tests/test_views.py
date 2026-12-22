@@ -1,6 +1,7 @@
 import csv
 import io
 from io import StringIO
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -15,6 +16,8 @@ from analytics.management.commands.seed_bookings import THEATER_PREFIX, USER_PRE
 from bookings.models import Booking
 from movies.models import City, Theater
 from movies.tests.factories import make_movie, make_user
+from payments import services as payment_services
+from payments.models import Refund
 
 from .helpers import DashboardData, make_admin
 
@@ -168,6 +171,14 @@ class SeedBookingsTests(TestCase):
         self.assertEqual(loadtest.exclude(payments__isnull=False).count(), 0)
         self.assertTrue(loadtest.filter(status=Booking.Status.REFUNDED).exists())
         self.assertFalse(Theater.objects.filter(name__startswith=THEATER_PREFIX, is_active=True))
+
+        # Seeded refunds are fake, so reconcile must never send them to Razorpay.
+        self.assertTrue(loadtest.filter(status=Booking.Status.CANCELLED).exists())
+        self.assertFalse(Refund.objects.filter(provider_refund_id__isnull=True).exists())
+        with mock.patch("payments.gateway.refund_payment") as refund_payment:
+            result = payment_services.reconcile_payments()
+        refund_payment.assert_not_called()
+        self.assertEqual(result["refunds_retried"], 0)
 
         out = StringIO()
         call_command("seed_bookings", count=300, stdout=out)

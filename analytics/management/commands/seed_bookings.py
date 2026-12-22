@@ -389,12 +389,14 @@ class Command(BaseCommand):
             booking = payment.booking
             if booking.cancelled_at:
                 processed = booking.status == Booking.Status.REFUNDED
+                # A provider id marks the refund as already sent, so reconcile never retries
+                # these fake payments against Razorpay.
                 refunds.append(
                     Refund(
                         payment=payment,
                         amount=payment.amount,
                         status=Refund.Status.PROCESSED if processed else Refund.Status.PENDING,
-                        provider_refund_id=f"rfnd_lt_{payment.pk}" if processed else None,
+                        provider_refund_id=f"rfnd_lt_{payment.pk}",
                         reason="Cancelled by user",
                         created_at=booking.cancelled_at,
                         processed_at=booking.cancelled_at + timedelta(minutes=30)
