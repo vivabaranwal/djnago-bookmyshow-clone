@@ -295,3 +295,37 @@ class ReconcileTests(PaymentFixture, TestCase):
             services.reconcile_payments()
         payment.refresh_from_db()
         self.assertEqual(payment.status, Payment.Status.FAILED)
+
+
+class LoadtestRefundMigrationTests(PaymentFixture, TestCase):
+    def test_fixes_seeded_refunds_and_leaves_real_ones(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        migration = import_module("payments.migrations.0002_fix_loadtest_refunds")
+        booking, payment = services.start_payment(self.user, self.hold.pk)
+        fake = Payment.objects.create(
+            booking=booking,
+            provider_order_id="order_lt_1",
+            provider_payment_id="pay_lt_1",
+            amount=payment.amount,
+            attempt_number=9,
+            status=Payment.Status.SUCCESS,
+        )
+        stuck = Refund.objects.create(
+            payment=fake, amount=fake.amount, status=Refund.Status.FAILED, error="x", reason="r"
+        )
+        real = Refund.objects.create(
+            payment=payment, amount=payment.amount, status=Refund.Status.FAILED, reason="r"
+        )
+
+        migration.fix_loadtest_refunds(apps, None)
+
+        stuck.refresh_from_db()
+        real.refresh_from_db()
+        self.assertEqual(stuck.provider_refund_id, f"rfnd_lt_{fake.pk}")
+        self.assertEqual(stuck.status, Refund.Status.PENDING)
+        self.assertEqual(stuck.error, "")
+        self.assertIsNone(real.provider_refund_id)
+        self.assertEqual(real.status, Refund.Status.FAILED)
